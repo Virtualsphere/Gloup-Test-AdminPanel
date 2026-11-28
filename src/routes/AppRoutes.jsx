@@ -49,6 +49,7 @@ const PartnerSubscriptionsV2 = lazy(() => import("../components/data/PartnerSubs
 const ReviewsRatingsV2 = lazy(() => import("../components/data/ReviewsRatingsV2"));
 const MarketingSMSV2 = lazy(() => import("../components/create/MarketingSMSV2"));
 const UsersV2 = lazy(() => import("../components/data/UsersV2"));
+const BannerManagementV2 = lazy(() => import("../components/data/BannerManagementV2"));
 const UserDetailsV2 = lazy(() => import("../components/details/UserDetailsV2"));
 const BookingDetailsV2 = lazy(() => import("../components/details/BookingDetailsV2"));
 const DeepUserInsightsV2 = lazy(() => import("../components/analytics/DeepUserInsightsV2"));
@@ -88,6 +89,7 @@ const AppRoutes = () => {
           <Route path="/reviews-ratings-v2" element={<ReviewsRatingsV2 title="Reviews & Ratings" />} />
           <Route path="/marketing-sms-v2" element={<MarketingSMSV2 title="Send Marketing SMS" />} />
           <Route path="/users-v2" element={<UsersV2 title="Users" />} />
+          <Route path="/banner-v2" element={<BannerManagementV2 title="Banner Management" />} />
           <Route path="/user-details-v2" element={<UserDetailsV2 />} />
           <Route path="/user-details-v2/:id" element={<UserDetailsV2 />} />
           <Route path="/booking-details-v2/:id" element={<BookingDetailsV2 />} />

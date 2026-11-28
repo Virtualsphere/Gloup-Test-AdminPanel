@@ -110,6 +110,7 @@ const Sidebar = ({ collapsed, isMobileOpen, setIsMobileOpen }) => {
     { path: "/reviews-ratings-v2", icon: <Star size={18} />, text: "Reviews & Ratings V2" },
     { path: "/marketing-sms-v2", icon: <MessageSquareText size={18} />, text: "Marketing SMS V2" },
     { path: "/users-v2", icon: <Users size={18} />, text: "Users V2" },
+    { path: "/banner-v2", icon: <Image size={18} />, text: "Banner V2" },
   ];
 
   const renderLink = (item, nested = false) => {

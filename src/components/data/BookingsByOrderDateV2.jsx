@@ -54,10 +54,10 @@ import { isOverallRange, overallRange } from "../../utils/overall";
 // DESIGN_WIDTH canvas that ScaledCanvas scales to the available width (see
 // there for why bigger px sizes in T read smaller on screen).
 //
-// The table lists PAID bookings by default (payment_status success /
-// sucssess, not refunded - getBookingsListV2's "paid" filter); More Filters
-// > Payment switches it to unpaid or all, as the V1 page's Paid / Unpaid
-// toggle does. The table comes from /admin/app/getBookingsListV2 (phone, salon
+// The table lists paid bookings by default, including the ones refunded
+// later (getBookingsListV2's "paid_or_refunded" filter); More Filters >
+// Payment switches it to paid only, unpaid, refunded or all, as the V1
+// page's Paid / Unpaid toggle does. The table comes from /admin/app/getBookingsListV2 (phone, salon
 // city, slot time, services/categories, and SQL-side search / payment /
 // booking-type filters). Like the V1 page it filters on the appointment date
 // (booking_date), despite the page name. Counts (KPIs, status donut, today's
@@ -107,16 +107,20 @@ const UI_KEY = "bookingsByOrderDateV2";
 
 // The counts are paid bookings only (getBookingsListV2 `payment` filter).
 const PAID_ONLY = "paid";
+// The table's default: every booking the customer paid for, including the
+// ones refunded later, so refunds stay in the list without a filter.
+const PAID_OR_REFUNDED = "paid_or_refunded";
 // The table's payment filter - "" is every booking.
 const PAYMENT_FILTERS = [
+  { value: PAID_OR_REFUNDED, label: "Paid (incl. refunded)" },
   { value: PAID_ONLY, label: "Paid" },
   { value: "unpaid", label: "Unpaid" },
   { value: "refunded", label: "Refunded" },
   { value: "", label: "All payments" },
 ];
 // The "paid" filter excludes refunded bookings (status 'refunded' and
-// payment_status 'refunded'), so Status = Refunded under the default Paid
-// filter would always be empty - use the refunded payment filter instead.
+// payment_status 'refunded'), so Status = Refunded under Paid would always
+// be empty - use the refunded payment filter instead.
 const tablePayment = (status, payment) =>
   status === "refunded" && payment === PAID_ONLY ? "refunded" : payment;
 // Search hits the API, so wait for typing to pause.
@@ -265,7 +269,7 @@ const defaultUi = () => {
     fromDate: addDays(today, -(DEFAULT_DAYS - 1)),
     toDate: today,
     status: "",
-    payment: PAID_ONLY,
+    payment: PAID_OR_REFUNDED,
     bookingType: "",
     search: "",
     page: 1,
@@ -944,7 +948,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
 
 
   // Status and a non-default payment filter both live under More Filters.
-  const moreFilterCount = (status ? 1 : 0) + (payment !== PAID_ONLY ? 1 : 0);
+  const moreFilterCount = (status ? 1 : 0) + (payment !== PAID_OR_REFUNDED ? 1 : 0);
 
   const firstShown = total === 0 ? 0 : (page - 1) * limit + 1;
   const lastShown = Math.min(page * limit, total);
