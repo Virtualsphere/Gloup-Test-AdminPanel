@@ -80,28 +80,33 @@ import SelectMenu from "../common/Select";
 // banners in it are real.
 // ---------------------------------------------------------------------------
 
-const DESIGN_WIDTH = 1440;
+// Laid out like the mockup: tabs, KPIs, filters, then the table, preview
+// and details side by side, all on one screen. MIN_SCALE keeps that layout
+// (scaled down) to about 920px of page width - a 1366px laptop with the
+// sidebar open gets ~0.8 - and only narrower screens get the wrapped one.
+const DESIGN_WIDTH = 1320;
+const MIN_SCALE = 0.7;
 // Narrowest canvas the wrapped layout still fits at full type size.
-const MIN_WIDTH = 1000;
+const MIN_WIDTH = 900;
 
 const BLUE = "#2563EB";
 const GREEN = "#16A34A";
 const AMBER = "#D97706";
 const RED = "#DC2626";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 5;
 const MAX_IMAGE_MB = 4;
 const DASH = "—";
 
-// Type scale in design px on the 1440px canvas (see ScaledCanvas before
+// Type scale in design px on the 1280px canvas (see ScaledCanvas before
 // changing these: bigger numbers read smaller once the canvas is scaled).
 const T = {
   tiny: "text-[11px]",
   xs: "text-[12px]",
   sm: "text-[13px]",
   base: "text-[14px]",
-  title: "text-[16px]",
-  kpi: "text-[26px]",
+  title: "text-[15px]",
+  kpi: "text-[24px]",
 };
 
 const PLATFORMS = [
@@ -205,9 +210,9 @@ const IconButton = ({ icon: Icon, label, onClick, tone = "text-slate-500 hover:b
     onClick={onClick}
     aria-label={label}
     title={label}
-    className={`grid h-8 w-8 place-items-center rounded-lg border border-[#E6E8F0] bg-white transition-colors ${tone}`}
+    className={`grid h-7 w-7 place-items-center rounded-lg border border-[#E6E8F0] bg-white transition-colors ${tone}`}
   >
-    <Icon size={15} />
+    <Icon size={14} />
   </button>
 );
 
@@ -401,18 +406,24 @@ const PreviewCard = ({ frame, setFrame, banner, platformBanners }) => {
   const count = platformBanners.filter((b) => b.type === "main" && bannerState(b) === "active").length;
 
   return (
-    <Card className="p-4">
+    <Card className="p-3">
       <div className="flex items-center gap-2">
-        <Eye size={16} className="text-slate-500" />
+        <Eye size={15} className="text-slate-500" />
         <h2 className={`font-bold text-slate-900 ${T.title}`}>Banner Preview</h2>
+        <span
+          className={`ml-auto text-slate-400 ${T.tiny}`}
+          title="The screen around the banner is sample content. Only the banners are real."
+        >
+          Sample screen
+        </span>
       </div>
-      <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl border border-[#E6E8F0] p-1">
+      <div className="mt-2 grid grid-cols-3 gap-0.5 rounded-xl border border-[#E6E8F0] p-1">
         {PLATFORMS.map((p) => (
           <button
             key={p.value}
             type="button"
             onClick={() => setFrame(p.value)}
-            className={`flex items-center justify-center gap-1 rounded-lg px-1 py-1.5 font-semibold transition-colors ${T.tiny} ${
+            className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-0.5 py-1 font-semibold transition-colors ${T.tiny} ${
               frame === p.value ? "text-white" : "text-slate-600 hover:bg-slate-50"
             }`}
             style={frame === p.value ? { background: BLUE } : undefined}
@@ -423,13 +434,13 @@ const PreviewCard = ({ frame, setFrame, banner, platformBanners }) => {
         ))}
       </div>
 
-      <div className="mt-4 flex flex-1 items-start justify-center">
+      <div className="mt-2.5 flex flex-1 items-start justify-center">
         {frame === "web" ? (
           <div className="w-full">
             <WebsiteScreen hero={banner} others={others} />
           </div>
         ) : (
-          <div className="flex h-[470px] w-[236px] flex-col overflow-hidden rounded-[30px] border-[6px] border-slate-900 bg-white shadow-lg">
+          <div className="flex h-[384px] w-[200px] flex-col overflow-hidden rounded-[26px] border-[5px] border-slate-900 bg-white shadow-lg">
             <PhoneStatusBar />
             {frame === "partner" ? (
               <PartnerAppScreen hero={banner} others={others} count={count} />
@@ -439,9 +450,6 @@ const PreviewCard = ({ frame, setFrame, banner, platformBanners }) => {
           </div>
         )}
       </div>
-      <p className={`mt-3 text-center text-slate-400 ${T.tiny}`}>
-        Sample screen. Only the banners are real.
-      </p>
     </Card>
   );
 };
@@ -451,7 +459,7 @@ const PreviewCard = ({ frame, setFrame, banner, platformBanners }) => {
 // ---------------------------------------------------------------------------
 
 const DetailRow = ({ label, children }) => (
-  <div className="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-2">
+  <div className="grid grid-cols-[86px_minmax(0,1fr)] items-start gap-2">
     <dt className={`text-slate-500 ${T.xs}`}>{label}</dt>
     <dd className={`min-w-0 break-words font-medium text-slate-800 ${T.xs}`}>{children}</dd>
   </div>
@@ -462,10 +470,10 @@ const QuickAction = ({ icon: Icon, label, onClick, disabled }) => (
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className={`flex flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-center text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40 ${T.tiny}`}
+    className={`flex flex-col items-center gap-1 rounded-lg px-0.5 py-1 text-center text-[10px] text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40`}
   >
-    <span className="grid h-9 w-9 place-items-center rounded-lg border border-[#E6E8F0] bg-white">
-      <Icon size={15} />
+    <span className="grid h-7 w-7 place-items-center rounded-lg border border-[#E6E8F0] bg-white">
+      <Icon size={13} />
     </span>
     <span className="leading-tight">{label}</span>
   </button>
@@ -489,22 +497,30 @@ const DetailsCard = ({ banner, busy, onEdit, onDelete, onDuplicate, onToggle, on
   const [from, to] = scheduleText(banner);
 
   return (
-    <Card className="p-4">
+    <Card className="p-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className={`flex items-center gap-2 font-bold text-slate-900 ${T.title}`}>
-          <ImageIcon size={16} className="text-slate-500" />
+          <ImageIcon size={15} className="text-slate-500" />
           Banner Details
         </h2>
-        <IconButton icon={Pencil} label="Edit banner" onClick={onEdit} tone="text-blue-600 hover:bg-blue-50" />
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label="Edit banner"
+          title="Edit banner"
+          className="rounded-md p-1 text-blue-600 hover:bg-blue-50"
+        >
+          <Pencil size={14} />
+        </button>
       </div>
 
       <BannerImage
         banner={banner}
-        className="mt-3 aspect-[402/239] w-full rounded-xl border border-[#E6E8F0] wrapped:max-w-[340px]"
+        className="mt-2 aspect-[2.6/1] w-full rounded-lg border border-[#E6E8F0] wrapped:max-w-[340px]"
         onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
       />
 
-      <dl className="mt-4 flex flex-col gap-2.5">
+      <dl className="mt-2 flex flex-col gap-1">
         <DetailRow label="Banner Name">{bannerName(banner)}</DetailRow>
         <DetailRow label="Platform">
           <span className="inline-flex items-center gap-1.5">
@@ -531,41 +547,40 @@ const DetailsCard = ({ banner, busy, onEdit, onDelete, onDuplicate, onToggle, on
         <DetailRow label="Status">
           <StatusChip state={state} />
         </DetailRow>
-        <DetailRow label="Display Order">{Number(banner.sort_order) || 0}</DetailRow>
         <DetailRow label="Created On">{fmtDateTime(banner.date)}</DetailRow>
         <DetailRow label="Created By">
           {banner.created_by_name ? `${banner.created_by_name} (Admin)` : DASH}
         </DetailRow>
       </dl>
 
-      <div className="mt-4 flex flex-col gap-2">
+      <div className="mt-2.5 flex flex-col gap-1.5">
         <button
           type="button"
           onClick={onEdit}
-          className={`flex items-center justify-center gap-2 rounded-lg py-2 font-semibold text-white hover:opacity-90 ${T.sm}`}
+          className={`flex items-center justify-center gap-2 rounded-lg py-1 font-semibold text-white hover:opacity-90 ${T.xs}`}
           style={{ background: BLUE }}
         >
-          <Pencil size={14} />
+          <Pencil size={13} />
           Edit Banner
         </button>
         <button
           type="button"
           onClick={onDelete}
-          className={`flex items-center justify-center gap-2 rounded-lg border border-rose-300 py-2 font-semibold text-rose-600 hover:bg-rose-50 ${T.sm}`}
+          className={`flex items-center justify-center gap-2 rounded-lg border border-rose-300 py-1 font-semibold text-rose-600 hover:bg-rose-50 ${T.xs}`}
         >
-          <Trash2 size={14} />
+          <Trash2 size={13} />
           Delete Banner
         </button>
       </div>
 
-      <div className="mt-4 border-t border-[#EEF0F6] pt-3">
-        <p className={`flex items-center gap-1.5 font-bold text-slate-900 ${T.sm}`}>
-          <Sparkles size={14} className="text-blue-600" />
+      <div className="mt-2.5 border-t border-[#EEF0F6] pt-2">
+        <p className={`flex items-center gap-1.5 font-bold text-slate-900 ${T.xs}`}>
+          <Sparkles size={13} className="text-blue-600" />
           Quick Actions
         </p>
-        <div className="mt-2 grid grid-cols-4 gap-1">
+        <div className="mt-1 grid grid-cols-4 gap-0.5">
           <QuickAction icon={Copy} label="Duplicate" onClick={onDuplicate} disabled={busy} />
-          <QuickAction icon={Download} label="Download Image" onClick={onDownload} disabled={!banner.image} />
+          <QuickAction icon={Download} label="Download" onClick={onDownload} disabled={!banner.image} />
           <QuickAction
             icon={Power}
             label={banner.status === "active" ? "Pause" : "Activate"}
@@ -1206,7 +1221,7 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
       key={number}
       type="button"
       onClick={() => setPage(number)}
-      className={`h-8 min-w-8 rounded-lg px-2 font-semibold ${T.xs} ${
+      className={`h-7 min-w-7 rounded-lg px-2 font-semibold ${T.xs} ${
         currentPage === number ? "text-white" : "text-slate-600 hover:bg-slate-50"
       }`}
       style={currentPage === number ? { background: BLUE } : undefined}
@@ -1223,7 +1238,12 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
     <>
       <PageHeader title={title} onAdd={() => setDialog({ type: "add" })} />
 
-      <ScaledCanvas width={DESIGN_WIDTH} minWidth={MIN_WIDTH} className="flex flex-col gap-3 pb-4 leading-snug">
+      <ScaledCanvas
+        width={DESIGN_WIDTH}
+        minWidth={MIN_WIDTH}
+        minScale={MIN_SCALE}
+        className="flex flex-col gap-2 pb-2 leading-snug"
+      >
         {/* Platform tabs */}
         <div className="flex">
           <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#E6E8F0] bg-white p-1">
@@ -1232,7 +1252,7 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
                 key={p.value}
                 type="button"
                 onClick={() => switchPlatform(p.value)}
-                className={`flex items-center justify-center gap-2 rounded-lg px-6 py-2 font-semibold transition-colors ${T.sm} ${
+                className={`flex items-center justify-center gap-2 rounded-lg px-6 py-1 font-semibold transition-colors ${T.sm} ${
                   platform === p.value ? "text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"
                 }`}
                 style={platform === p.value ? { background: BLUE } : undefined}
@@ -1245,14 +1265,14 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
         </div>
 
         {/* KPI tiles */}
-        <div className={`grid grid-cols-4 gap-3 ${WRAP[4]}`}>
+        <div className={`grid grid-cols-4 gap-2.5 ${WRAP[4]}`}>
           {KPI_TILES.map((tile) => (
-            <div key={tile.key} className={`flex items-center gap-4 rounded-2xl border border-[#E6E8F0] px-5 py-4 ${tile.bg}`}>
+            <div key={tile.key} className={`flex items-center gap-3 rounded-xl border border-[#E6E8F0] px-4 py-2 ${tile.bg}`}>
               <span
-                className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white"
                 style={{ color: tile.color }}
               >
-                <tile.icon size={22} />
+                <tile.icon size={19} />
               </span>
               <div className="min-w-0">
                 <p className={`font-medium text-slate-600 ${T.sm}`}>{tile.label}</p>
@@ -1278,18 +1298,18 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
         )}
 
         {/* Filters */}
-        <div className={`flex flex-wrap items-end gap-3 px-4 py-3 ${CARD}`}>
-          <label className="flex min-w-[220px] flex-1 items-center gap-2 self-stretch rounded-lg border border-[#E6E8F0] bg-white px-3">
+        <div className={`flex items-end gap-2.5 px-3 py-2 wrapped:flex-wrap ${CARD}`}>
+          <label className="flex h-[36px] min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-[#E6E8F0] bg-white px-3">
             <Search size={15} className="shrink-0 text-slate-400" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search banner by name, description or salon..."
               aria-label="Search banners"
-              className={`w-full bg-transparent py-2 text-slate-700 placeholder:text-slate-400 focus:outline-none ${T.sm}`}
+              className={`w-full bg-transparent text-slate-700 placeholder:text-slate-400 focus:outline-none ${T.sm}`}
             />
           </label>
-          <div className="w-[190px]">
+          <div className="w-[170px]">
             <p className={`mb-1 font-medium text-slate-500 ${T.tiny}`}>Placement</p>
             <Select
               value={placement}
@@ -1300,11 +1320,11 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
               ]}
             />
           </div>
-          <div className="w-[170px]">
+          <div className="w-[150px]">
             <p className={`mb-1 font-medium text-slate-500 ${T.tiny}`}>Status</p>
             <Select value={status} onChange={setStatus} options={STATUS_OPTIONS} />
           </div>
-          <div className="w-[230px]">
+          <div className="w-[240px]">
             <p className={`mb-1 font-medium text-slate-500 ${T.tiny}`}>Schedule date range</p>
             <div className="flex items-center gap-1.5">
               <DateRangePicker
@@ -1344,7 +1364,7 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
             type="button"
             onClick={exportCsv}
             disabled={rows.length === 0}
-            className={`flex items-center gap-2 rounded-lg border border-[#E6E8F0] bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 ${T.sm}`}
+            className={`ml-auto flex h-[36px] shrink-0 items-center gap-2 rounded-lg border border-[#E6E8F0] bg-white px-4 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 ${T.sm}`}
           >
             <Download size={15} />
             Export
@@ -1352,7 +1372,7 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
         </div>
 
         {/* Table + preview + details */}
-        <div className="grid grid-cols-[minmax(0,1fr)_330px_290px] items-start gap-3 wrapped:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_280px_250px] gap-2.5 wrapped:grid-cols-2 wrapped:items-start">
           <Card className="wrapped:col-span-2">
             {checked.size > 0 && (
               <div className={`flex flex-wrap items-center gap-2 border-b border-[#EEF0F6] bg-blue-50/60 px-4 py-2 ${T.xs}`}>
@@ -1374,18 +1394,18 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
             <div className="wrapped:overflow-x-auto">
               <table className="w-full table-fixed">
                 <colgroup>
-                  <col style={{ width: 40 }} />
                   <col style={{ width: 34 }} />
-                  <col style={{ width: 136 }} />
+                  <col style={{ width: 26 }} />
+                  <col style={{ width: 124 }} />
                   <col />
-                  <col style={{ width: 116 }} />
-                  <col style={{ width: 112 }} />
-                  <col style={{ width: 100 }} />
-                  <col style={{ width: 112 }} />
+                  <col style={{ width: 108 }} />
+                  <col style={{ width: 98 }} />
+                  <col style={{ width: 90 }} />
+                  <col style={{ width: 104 }} />
                 </colgroup>
                 <thead>
-                  <tr className={`border-b border-[#EEF0F6] text-left font-semibold text-slate-500 ${T.xs}`}>
-                    <th className="py-3 pl-4">
+                  <tr className={`border-b border-[#EEF0F6] bg-slate-50/60 text-left font-semibold text-slate-500 ${T.xs}`}>
+                    <th className="py-2.5 pl-3">
                       <input
                         type="checkbox"
                         aria-label="Select all on this page"
@@ -1394,13 +1414,13 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
                         className="h-3.5 w-3.5 cursor-pointer accent-blue-600"
                       />
                     </th>
-                    <th className="py-3">#</th>
-                    <th className="py-3">Banner</th>
-                    <th className="py-3 pl-3">Name</th>
-                    <th className="py-3">Placement</th>
-                    <th className="py-3">Schedule</th>
-                    <th className="py-3">Status</th>
-                    <th className="py-3 pr-4 text-center">Actions</th>
+                    <th className="py-2.5">#</th>
+                    <th className="py-2.5">Banner</th>
+                    <th className="py-2.5 pl-2.5">Name</th>
+                    <th className="py-2.5">Placement</th>
+                    <th className="py-2.5">Schedule</th>
+                    <th className="py-2.5">Status</th>
+                    <th className="py-2.5 pr-3 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1415,7 +1435,7 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
                           isSelected ? "bg-blue-50/50" : "hover:bg-slate-50/70"
                         }`}
                       >
-                        <td className="py-3 pl-4" onClick={(e) => e.stopPropagation()}>
+                        <td className={`py-2 pl-3 ${T.xs}`} onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             aria-label={`Select ${bannerName(b)}`}
@@ -1424,27 +1444,27 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
                             className="h-3.5 w-3.5 cursor-pointer accent-blue-600"
                           />
                         </td>
-                        <td className={`py-3 text-slate-500 ${T.xs}`}>{(currentPage - 1) * PAGE_SIZE + i + 1}</td>
-                        <td className="py-3">
-                          <BannerImage banner={b} className="h-[64px] w-[124px] rounded-lg border border-[#E6E8F0]" />
+                        <td className={`py-2 text-slate-500 ${T.xs}`}>{(currentPage - 1) * PAGE_SIZE + i + 1}</td>
+                        <td className={`py-2 ${T.xs}`}>
+                          <BannerImage banner={b} className="h-[58px] w-[116px] rounded-lg border border-[#E6E8F0]" />
                         </td>
-                        <td className="min-w-0 py-3 pl-3 pr-2">
-                          <p className={`truncate font-semibold text-slate-900 ${T.sm}`}>{bannerName(b)}</p>
-                          <p className={`truncate text-slate-500 ${T.tiny}`}>{bannerSubtitle(b)}</p>
+                        <td className="min-w-0 py-2 pl-2.5 pr-2">
+                          <p className={`line-clamp-2 font-semibold text-slate-900 ${T.sm}`}>{bannerName(b)}</p>
+                          <p className={`line-clamp-2 text-slate-500 ${T.tiny}`}>{bannerSubtitle(b)}</p>
                         </td>
-                        <td className={`py-3 ${T.xs}`}>
+                        <td className={`py-2 ${T.xs}`}>
                           <PlacementChip type={b.type} />
                         </td>
-                        <td className={`py-3 text-slate-600 ${T.xs}`}>
+                        <td className={`py-2 text-slate-600 ${T.xs}`}>
                           {from}
                           {to && <br />}
                           {to}
                         </td>
-                        <td className={`py-3 ${T.xs}`}>
+                        <td className={`py-2 ${T.xs}`}>
                           <StatusChip state={bannerState(b)} />
                         </td>
-                        <td className="py-3 pr-4" onClick={(e) => e.stopPropagation()}>
-                          <div className="relative flex justify-center gap-1.5" data-row-menu>
+                        <td className={`py-2 pr-3 ${T.xs}`} onClick={(e) => e.stopPropagation()}>
+                          <div className="relative flex justify-center gap-1" data-row-menu>
                             <IconButton
                               icon={Eye}
                               label="Preview"
@@ -1513,7 +1533,7 @@ const BannerManagementV2 = ({ title = "Banner Management" }) => {
               </table>
             </div>
 
-            <div className={`mt-auto flex items-center justify-between gap-3 border-t border-[#EEF0F6] px-4 py-3 text-slate-500 ${T.xs}`}>
+            <div className={`mt-auto flex items-center justify-between gap-3 border-t border-[#EEF0F6] px-3 py-2 text-slate-500 ${T.xs}`}>
               <span>
                 {rows.length
                   ? `Showing ${(currentPage - 1) * PAGE_SIZE + 1} to ${Math.min(currentPage * PAGE_SIZE, rows.length)} of ${rows.length} banners`
