@@ -8,6 +8,14 @@ body {
    font-family: "Outfit", sans-serif;
 }
 
+/* Always keep the window scrollbar's space. A V2 page whose ScaledCanvas is
+   about one screen tall otherwise shakes: the scrollbar appears, the page
+   gets 15px narrower, the canvas scales down and fits, the scrollbar goes,
+   the canvas scales back up - and round again. */
+html {
+   scrollbar-gutter: stable;
+}
+
 
 :root{
     --color-primary: #2b7fff;

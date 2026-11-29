@@ -20,9 +20,13 @@ import { CanvasScaleContext, useCanvasScale } from "./canvasScaleContext";
 // less than `minWidth`) and gets `data-wrapped`, and the page's `wrapped:`
 // classes (see WRAP in tokens.js) re-flow its card rows. Cards keep their
 // mockup type size and the page grows taller instead.
+//
+// `minScale` moves that switch: a page whose mockup must stay one screen
+// high (Banner Management V2) passes a lower value to keep the mockup layout,
+// scaled down further, before it wraps.
 const MIN_DESIGN_SCALE = 0.92;
 
-const ScaledCanvas = ({ width, minWidth = width, className = "", children }) => {
+const ScaledCanvas = ({ width, minWidth = width, minScale = MIN_DESIGN_SCALE, className = "", children }) => {
   const outerRef = useRef(null);
   const canvasRef = useRef(null);
   const [canvasWidth, setCanvasWidth] = useState(width);
@@ -36,7 +40,7 @@ const ScaledCanvas = ({ width, minWidth = width, className = "", children }) => 
 
     const measure = () => {
       const available = outer.clientWidth;
-      const wrap = minWidth < width && available < width * MIN_DESIGN_SCALE;
+      const wrap = minWidth < width && available < width * minScale;
       const nextWidth = wrap ? Math.max(minWidth, available) : width;
       const next = Math.min(1, available / nextWidth);
       setCanvasWidth(nextWidth);
@@ -54,7 +58,7 @@ const ScaledCanvas = ({ width, minWidth = width, className = "", children }) => 
     ro.observe(outer);
     ro.observe(canvas);
     return () => ro.disconnect();
-  }, [width, minWidth]);
+  }, [width, minWidth, minScale]);
 
   return (
     <div ref={outerRef} className="w-full" style={{ height: boxHeight }}>

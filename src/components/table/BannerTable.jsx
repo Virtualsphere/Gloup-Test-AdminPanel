@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, act } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Search,
   Download,
@@ -16,7 +16,29 @@ import { getImageUrl } from "../../utils/image";
 
 import moment from "moment";
 
-const baseUrl = import.meta.env.VITE_IMAGE_BASE_URL;
+const PLACE_LABELS = { user: "User App", partner: "Partner App", web: "Website" };
+const TYPE_LABELS = { main: "Main", sub: "Section One", sub2: "Section Two" };
+
+// What each column shows, searches, exports and prints. The API returns the
+// linked salon as store_name / store_email / store_phone; banners with no
+// salon leave those empty.
+const COLUMN_DEFS = {
+  id: { label: "SNo" },
+  image: { label: "Image", get: (item) => (item?.image ? getImageUrl(item.image) : "") },
+  place: { label: "App Type", get: (item) => PLACE_LABELS[item?.place] || item?.place || "" },
+  type: { label: "Placement", get: (item) => TYPE_LABELS[item?.type] || item?.type || "" },
+  issub: { label: "Subscription", get: (item) => (item?.issub ? "Subscription" : "Normal") },
+  name: { label: "Partner", get: (item) => item?.store_name || "" },
+  email: { label: "Email", get: (item) => item?.store_email || "" },
+  phone: { label: "Phone", get: (item) => String(item?.store_phone || "").trim() },
+  date: {
+    label: "Date",
+    get: (item) => (item?.date ? moment(item.date).format("MMM Do YYYY, h:mm A") : ""),
+  },
+  status: { label: "Status", get: (item) => item?.status || "" },
+};
+const cellText = (key, item, index) =>
+  key === "id" ? String(index + 1) : String(COLUMN_DEFS[key].get(item) ?? "");
 
 const BannerTable = ({ data, title, onEdit, onDelete }) => {
   // Original state
@@ -24,16 +46,19 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
   const [visibleColumns, setVisibleColumns] = useState({
     id: true,
     image: true,
+    place: true,
+    type: true,
+    issub: true,
     name: true,
     email: true,
     phone: true,
     date: true,
     status: true,
-         
   });
   const [showColumnToggle, setShowColumnToggle] = useState(false);
-  const [sortField, setSortField] = useState("name");
-  const [sortDirection, setSortDirection] = useState("asc");
+  // Newest first, like the API.
+  const [sortField, setSortField] = useState("date");
+  const [sortDirection, setSortDirection] = useState("desc");
 
   // New state for filters, pagination, and filter dropdown
   const [showFilters, setShowFilters] = useState(false);
@@ -47,12 +72,17 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
   // Get unique departments and statuses for filter dropdowns
 
   // Filter data based on search term AND filters
+  const term = searchTerm.trim().toLowerCase();
   const filteredData = data.filter((item) => {
-    const matchesSearch = Object.keys(visibleColumns).some(
-      (key) =>
-        visibleColumns[key] &&
-        item[key]?.toString().toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const matchesSearch =
+      !term ||
+      Object.keys(visibleColumns).some(
+        (key) =>
+          visibleColumns[key] &&
+          key !== "id" &&
+          key !== "image" &&
+          String(COLUMN_DEFS[key].get(item) ?? "").toLowerCase().includes(term)
+      );
 
     const matchesDepartmentFilter =
       !filters.department || item.department === filters.department;
@@ -106,19 +136,17 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
   // Handle CSV download (real implementation)
   const handleDownloadCSV = () => {
     // Get visible columns to include in CSV
-    const headers = Object.keys(visibleColumns)
-      .filter((key) => visibleColumns[key])
-      .map((key) => key.charAt(0).toUpperCase() + key.slice(1));
+    const keys = Object.keys(visibleColumns).filter((key) => visibleColumns[key]);
+    const headers = keys.map((key) => `"${COLUMN_DEFS[key].label}"`);
 
     // Create CSV content
     let csvContent = headers.join(",") + "\r\n";
 
-    sortedData.forEach((item) => {
-      const row = Object.keys(visibleColumns)
-        .filter((key) => visibleColumns[key])
+    sortedData.forEach((item, index) => {
+      const row = keys
         .map((key) => {
           // Escape commas and quotes in values
-          const value = item[key].toString();
+          const value = cellText(key, item, index);
           return `"${value.replace(/"/g, '""')}"`;
         })
         .join(",");
@@ -160,29 +188,21 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
 
     // Add table headers
     printContent += "<thead><tr>";
+    const escapeHtml = (text) =>
+      text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     Object.keys(visibleColumns).forEach((column) => {
       if (visibleColumns[column]) {
-        printContent += `<th>${
-          column.charAt(0).toUpperCase() + column.slice(1)
-        }</th>`;
+        printContent += `<th>${COLUMN_DEFS[column].label}</th>`;
       }
     });
     printContent += "</tr></thead><tbody>";
 
     // Add table rows
-    sortedData.forEach((item) => {
+    sortedData.forEach((item, index) => {
       printContent += "<tr>";
       Object.keys(visibleColumns).forEach((column) => {
         if (visibleColumns[column]) {
-          if (column === "status") {
-            printContent += `<td><span>${item[column]}</span></td>`;
-          } else if (column === "feedAttachment") {
-            printContent += `<td><span>${
-              import.meta.env.VITE_API_BASE_URL + item[column]
-            }</span></td>`;
-          } else {
-            printContent += `<td>${item[column]}</td>`;
-          }
+          printContent += `<td>${escapeHtml(cellText(column, item, index)) || "-"}</td>`;
         }
       });
       printContent += "</tr>";
@@ -310,7 +330,7 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
                           onChange={() => toggleColumn(column)}
                           className="mr-2"
                         />
-                        {column.charAt(0).toUpperCase() + column.slice(1)}
+                        {COLUMN_DEFS[column].label}
                       </label>
                     ))}
                   </div>
@@ -325,43 +345,16 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
         <table className="w-full" ref={tableRef}>
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
-              {visibleColumns.id && (
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  SNo
-                </th>
-              )}
-              {visibleColumns.image && (
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Image
-                </th>
-              )}
-              {visibleColumns.name && (
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Name
-                </th>
-              )}
-              {visibleColumns.email && (
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Email
-                </th>
-              )}
-              {visibleColumns.phone && (
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Phone
-                </th>
-              )}
-              {visibleColumns.date && (
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Date
-                </th>
-              )}
-          
-              {visibleColumns.status && (
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-              )}
-              
+              {Object.keys(visibleColumns)
+                .filter((key) => visibleColumns[key])
+                .map((key) => (
+                  <th
+                    key={key}
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                  >
+                    {COLUMN_DEFS[key].label}
+                  </th>
+                ))}
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Actions
               </th>
@@ -372,7 +365,7 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
               currentItems.map((item, index) => (
                 <tr key={item?.id}>
                   {visibleColumns.id && (
-                    <td className="px-6 py-4 capitalize">{index + 1}</td>
+                    <td className="px-6 py-4 capitalize">{indexOfFirstItem + index + 1}</td>
                   )}
 
                   {visibleColumns.image && (
@@ -394,25 +387,13 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
                     </td>
                   )}
 
-                  {visibleColumns.name && (
-                    <td className="px-6 py-4 capitalize">{item?.store_name}</td>
-                  )}
-
-                  {visibleColumns.email && (
-                    <td className="px-6 py-4 ">
-                      {item?.store_email}
-                    </td>
-                  )}
-                   {visibleColumns.phone && (
-                    <td className="px-6 py-4 ">
-                      {item?.store_phone && item?.store_phone.trim() !== '' ? item?.store_phone : '-'}
-                    </td>
-                  )}
-                  {visibleColumns.date && (
-                    <td className="px-6 py-4 capitalize ">
-                      {moment(item?.date).format("MMM Do YYYY, h:mm A")}
-                    </td>
-                  )}
+                  {["place", "type", "issub", "name", "email", "phone", "date"]
+                    .filter((key) => visibleColumns[key])
+                    .map((key) => (
+                      <td key={key} className="px-6 py-4 whitespace-nowrap">
+                        {COLUMN_DEFS[key].get(item) || "-"}
+                      </td>
+                    ))}
                    {visibleColumns.status && (
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
@@ -431,16 +412,16 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
                   
                   
                   <td className="px-6 py-4 text-right whitespace-nowrap ">
-                    {/* <button
-                        style={{ cursor: "pointer" }}
-                        onClick={() => onEdit(item)}
-                        className="text-indigo-600 hover:text-indigo-900 mr-2"
-                        >
-                        Edit
-                        </button> */}
                     <button
                       style={{ cursor: "pointer" }}
-                      onClick={() => onDelete(item?.id)}
+                      onClick={() => onEdit(item)}
+                      className="text-indigo-600 hover:text-indigo-900 mr-3"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      style={{ cursor: "pointer" }}
+                      onClick={() => onDelete(item)}
                       className="text-red-600 hover:text-red-900"
                     >
                       Delete
@@ -451,7 +432,7 @@ const BannerTable = ({ data, title, onEdit, onDelete }) => {
             ) : (
               <tr>
                 <td
-                  colSpan="6"
+                  colSpan={Object.values(visibleColumns).filter(Boolean).length + 1}
                   className="px-6 py-4 text-center text-sm text-gray-500"
                 >
                   No {title.toLowerCase()} found

@@ -2,33 +2,40 @@ import { useEffect, useState } from "react";
 import BannerTable from "../table/BannerTable";
 import BannerForm from "../form/BannerForm";
 import { useDispatch, useSelector } from "react-redux";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "react-hot-toast";
+import { Trash2 } from "lucide-react";
 import {
   getActiveBannerList,
   addBanner,
   deleteBanner,
+  updateBanner,
 } from "../../redux/slices/bannerSlice";
 import { getAllPartnersList } from "../../redux/slices/partnersSlice";
+
+const EMPTY_FORM = {
+  bannerId: null, // the banner being edited; null when adding
+  storeId: "", // linked partner (subscription banners)
+  image: [], // current image path(s) shown while editing
+  type: "",
+  appType: "",
+  issub: "",
+};
 
 const Banner = ({ title }) => {
   const [data, setData] = useState([]);
   const dispatch = useDispatch();
-  // Form data state
-  const [formData, setFormData] = useState({
-    id: null,
-    image: null,
-    type: "",
-    appType: "",
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  // Banner waiting for the delete confirmation.
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   // Active tab state
   const [activeTab, setActiveTab] = useState("table");
 
   const allActiveBanners = useSelector(
     (state) => state.allBanners.allActiveBanners
-  ); // fixed key
-  const loading = useSelector((state) => state.allBanners.loading); // fixed key
-  const error = useSelector((state) => state.allBanners.error); // fixed key
+  );
+  const loading = useSelector((state) => state.allBanners.loading);
+  const error = useSelector((state) => state.allBanners.error);
 
   useEffect(() => {
     dispatch(getActiveBannerList());
@@ -53,131 +60,76 @@ const Banner = ({ title }) => {
         }))
     : [];
 
-  // const handleAddData = async (newData) => {
-  //   console.log(newData, "kj");
-
-  //   const formDataToSend = new FormData();
-  //   formDataToSend.append("id", newData.id);
-  //   formDataToSend.append("image", newData.image);
-  //   formDataToSend.append("type", newData.type);
-
-  //   const toastId = "addBanner-toast";
-  //   try {
-  //     const resultAction = await dispatch(addBanner(formDataToSend));
-
-  //     // check if fulfilled
-  //     if (addBanner.fulfilled.match(resultAction)) {
-  //       toast.dismiss(toastId);
-  //       await dispatch(getActiveBannerList());
-  //       toast.success(resultAction.payload, { id: toastId });
-  //       setActiveTab("table");
-  //     } else {
-  //       toast.dismiss(toastId);
-  //       toast.error("Failed to add banner.", { id: toastId });
-  //     }
-  //   } catch (error) {
-  //     toast.dismiss(toastId);
-  //     toast.error("Something went wrong.", { id: toastId });
-  //     console.error("Failed to add data", error);
-  //   }
-  // };
-
   const handleAddData = async (newData) => {
-    console.log(newData,"newData");
-    
     const formDataToSend = new FormData();
-    if (newData.id == null) {
-      formDataToSend.append("store_id", "");
-    } else {
-      formDataToSend.append("store_id", newData.id);
-    }
-
+    formDataToSend.append("store_id", newData.issub && newData.storeId ? newData.storeId : "");
     formDataToSend.append("type", newData.type);
     formDataToSend.append("place", newData.appType);
     formDataToSend.append("issub", newData.issub);
 
-    // ✅ Append multiple images using the same key name "image"
-    if (Array.isArray(newData.image)) {
-      newData.image.forEach((file) => {
-        formDataToSend.append("image", file);
-      });
-    } else if (newData.image) {
-      formDataToSend.append("image", newData.image);
-    }
+    // Several images share the key "image"; each becomes its own banner.
+    (newData.files || []).forEach((file) => {
+      formDataToSend.append("image", file);
+    });
 
     const toastId = "addBanner-toast";
-    try {
-      const resultAction = await dispatch(addBanner(formDataToSend));
-
-      if (addBanner.fulfilled.match(resultAction)) {
-        toast.dismiss(toastId);
-        await dispatch(getActiveBannerList());
-        toast.success(resultAction.payload, { id: toastId });
-        setActiveTab("table");
-      } else {
-        toast.dismiss(toastId);
-        toast.error("Failed to add banner.", { id: toastId });
-      }
-    } catch (error) {
-      toast.dismiss(toastId);
-      toast.error("Something went wrong.", { id: toastId });
-      console.error("Failed to add data", error);
+    const resultAction = await dispatch(addBanner(formDataToSend));
+    if (addBanner.fulfilled.match(resultAction)) {
+      await dispatch(getActiveBannerList());
+      toast.success(resultAction.payload || "Banner added", { id: toastId });
+      clearForm();
+      setActiveTab("table");
+    } else {
+      toast.error(resultAction.payload || "Failed to add banner.", { id: toastId });
     }
   };
 
   const handleUpdateData = async (updatedData) => {
     const formDataToSend = new FormData();
-    formDataToSend.append("id", updatedData.id); // important for update
-    formDataToSend.append("image", updatedData.image);
+    formDataToSend.append("id", formData.bannerId);
     formDataToSend.append("type", updatedData.type);
+    formDataToSend.append("place", updatedData.appType);
+    formDataToSend.append("issub", updatedData.issub);
+    formDataToSend.append("store_id", updatedData.issub && updatedData.storeId ? updatedData.storeId : "");
+    // Only a newly picked file replaces the picture.
+    if (updatedData.files?.[0]) formDataToSend.append("image", updatedData.files[0]);
 
     const toastId = "updateBanner-toast";
-    try {
-      const resultAction = await dispatch(addBanner(formDataToSend)); // your update thunk
-      if (addBanner.fulfilled.match(resultAction)) {
-        toast.dismiss(toastId);
-        await dispatch(getActiveBannerList());
-        toast.success(resultAction.payload, { id: toastId });
-        setActiveTab("table");
-      } else {
-        toast.dismiss(toastId);
-        toast.error("Failed to update banner.", { id: toastId });
-      }
-    } catch (error) {
-      toast.dismiss(toastId);
-      toast.error("Something went wrong.", { id: toastId });
-      console.error("Failed to update data", error);
+    const resultAction = await dispatch(updateBanner(formDataToSend));
+    if (updateBanner.fulfilled.match(resultAction)) {
+      await dispatch(getActiveBannerList());
+      toast.success(resultAction.payload || "Banner updated", { id: toastId });
+      clearForm();
+      setActiveTab("table");
+    } else {
+      toast.error(resultAction.payload || "Failed to update banner.", { id: toastId });
     }
   };
 
-  const handleDeleteData = async (id) => {
-    const toastId = "delete-toast"; // unique toast ID
+  const confirmDelete = async () => {
+    const banner = pendingDelete;
+    setPendingDelete(null);
+    if (!banner) return;
 
-    try {
-      const resultAction = await dispatch(deleteBanner({ id: id }));
-
-      if (deleteBanner.fulfilled.match(resultAction)) {
-        toast.dismiss(toastId);
-        toast.success("Successfully deleted!", { id: toastId });
-        await dispatch(getActiveBannerList());
-      } else {
-        toast.dismiss(toastId);
-        toast.error("Failed to delete.", { id: toastId });
-      }
-    } catch (error) {
-      toast.dismiss(toastId);
-      toast.error("An error occurred while deleting.", { id: toastId });
-      console.error("Failed to delete data", error);
+    const toastId = "delete-toast";
+    const resultAction = await dispatch(deleteBanner({ id: banner.id }));
+    if (deleteBanner.fulfilled.match(resultAction)) {
+      toast.success("Banner deleted", { id: toastId });
+      await dispatch(getActiveBannerList());
+    } else {
+      toast.error(resultAction.payload || "Failed to delete.", { id: toastId });
     }
   };
 
   const handleEditClick = (record) => {
     setFormData({
-      id: record?.store_id,
-      image: record?.image,
-      type: record?.type,
+      bannerId: record?.id ?? null,
+      storeId: record?.store_id ? String(record.store_id) : "",
+      image: record?.image ? [record.image] : [],
+      type: record?.type || "",
+      appType: record?.place || "",
+      issub: record?.issub ? "true" : "false",
     });
-
     setActiveTab("form");
   };
 
@@ -187,16 +139,14 @@ const Banner = ({ title }) => {
   };
 
   const clearForm = () => {
-    setFormData({
-      id: null,
-      image: null,
-      type: "",
-    });
+    setFormData(EMPTY_FORM);
   };
 
   const handleTabClick = (tab) => {
     setActiveTab(tab);
   };
+
+  const editing = formData.bannerId != null;
 
   return (
     <div className="space-y-6">
@@ -243,7 +193,7 @@ const Banner = ({ title }) => {
                 }`}
                 onClick={() => handleTabClick("table")}
               >
-                {title === "Banner" && "Banners"}
+                Banners
               </button>
               <button
                 style={{ cursor: "pointer" }}
@@ -254,9 +204,7 @@ const Banner = ({ title }) => {
                 }`}
                 onClick={() => handleTabClick("form")}
               >
-                {formData.id
-                  ? `Edit ${title === "Banner" && "Banner"}`
-                  : `Add New ${title === "Banner" && "Banner"}`}
+                {editing ? "Edit Banner" : "Add New Banner"}
               </button>
             </div>
 
@@ -264,13 +212,12 @@ const Banner = ({ title }) => {
             <div className="max-w-8xl mx-auto bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
               {activeTab === "form" ? (
                 <div className="p-6">
-                  <h3 className="text-lg font-semibold text-gray-800 mb-4">
-                    {formData.id ? `Edit ${title} ` : `Add New ${title}`}
-                  </h3>
                   <BannerForm
+                    key={formData.bannerId ?? "new"}
                     defaultValues={formData}
+                    isEdit={editing}
                     partnerOptions={formattedPartnerOptions}
-                    onSubmit={formData.id ? handleUpdateData : handleAddData}
+                    onSubmit={editing ? handleUpdateData : handleAddData}
                     onCancel={() => {
                       clearForm();
                       setActiveTab("table");
@@ -285,14 +232,14 @@ const Banner = ({ title }) => {
                       className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-black"
                       onClick={handleAddNewClick}
                     >
-                      Add New {title === "Banner" && "Banner"}
+                      Add New Banner
                     </button>
                   </div>
                   <BannerTable
                     data={data}
                     title={title}
                     onEdit={handleEditClick}
-                    onDelete={handleDeleteData}
+                    onDelete={setPendingDelete}
                   />
                 </div>
               )}
@@ -300,6 +247,48 @@ const Banner = ({ title }) => {
           </div>
         )}
       </div>
+
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          onClick={() => setPendingDelete(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Delete banner"
+            className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-col items-center gap-3 text-center">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-red-50 text-red-600">
+                <Trash2 size={20} />
+              </span>
+              <h3 className="text-lg font-semibold text-gray-900">Delete this banner?</h3>
+              <p className="text-sm text-gray-500">
+                It disappears from the apps straight away
+                {pendingDelete.store_name ? ` (${pendingDelete.store_name})` : ""}.
+              </p>
+            </div>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="w-1/2 rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="w-1/2 rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
