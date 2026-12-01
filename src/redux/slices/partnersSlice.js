@@ -512,6 +512,29 @@ export const getLanguageList = createAsyncThunk(
   }
 );
 
+// Master amenity list ({ id, name, icon }), the options Edit Salon V2 links a
+// salon to (StoreAminities, which the partner and user apps show).
+export const getAmenityList = createAsyncThunk(
+  "allPartners/getAmenityList",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.post("/admin/app/getamenitylist", {}, {
+        headers: {
+          "Content-Type": "application/json",
+        },
+        withCredentials: false,
+      });
+      return response.data.data;
+    } catch (error) {
+      const message =
+        error.response?.data?.error?.message ||
+        error.message ||
+        "Failed to fetch amenities";
+      return rejectWithValue(message);
+    }
+  }
+);
+
 // get service provided for options
 export const getServiceProvidedForOptions = createAsyncThunk(
   "allPartners/getServiceProvidedForOptions",
