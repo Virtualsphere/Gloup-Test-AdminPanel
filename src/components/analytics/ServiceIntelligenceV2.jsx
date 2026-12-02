@@ -425,7 +425,7 @@ const ServiceIntelligenceV2 = ({ title = "Service Intelligence Dashboard" }) => 
   }
   const topRevenue = [...services.women, ...services.men].filter((s) => s.key !== "others").sort((a, b) => b.gmv - a.gmv)[0];
   if (topRevenue) {
-    insights.push({ icon: Crown, color: "#E11D48", tint: "#FDF0F3", title: "Highest Revenue Service", text: `${topRevenue.name} earns the most (${rupee(topRevenue.gmv)}).` });
+    insights.push({ icon: Crown, color: "#E11D48", tint: "#FDF0F3", title: "Highest Revenue Service (GMV)", text: `${topRevenue.name} earns the most (${rupee(topRevenue.gmv)}).` });
   }
   const bestRepeat = [...repeat].filter((r) => isNum(r.rate)).sort((a, b) => b.rate - a.rate)[0];
   if (bestRepeat) {

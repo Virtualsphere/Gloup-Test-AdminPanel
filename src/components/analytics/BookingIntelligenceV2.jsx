@@ -102,7 +102,7 @@ const PERIODS = [
 ];
 const BASIS = [
   { value: "bookings", label: "By Bookings" },
-  { value: "gmv", label: "By Revenue" },
+  { value: "gmv", label: "By Revenue (GMV)" },
 ];
 const GRANULARITY = [
   { value: "day", label: "By Day" },
