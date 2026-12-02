@@ -1141,7 +1141,7 @@ const PartnerDetailsV2 = ({ title = "Partner Details" }) => {
                   </Card>
 
                   <Card className={PAD}>
-                    <CardHeader title="Revenue Overview" right={revenueCard.select} />
+                    <CardHeader title="Revenue Overview (GMV)" right={revenueCard.select} />
                     <div className="mt-3 flex items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <p className={`text-slate-500 ${T.tiny}`}>Total Revenue (GMV)</p>
@@ -1208,7 +1208,7 @@ const PartnerDetailsV2 = ({ title = "Partner Details" }) => {
                             <tr>
                               <th className={`py-2 font-semibold text-slate-800 ${T.tiny}`}>Service</th>
                               <th className={`py-2 text-right font-semibold text-slate-800 ${T.tiny}`}>Bookings</th>
-                              <th className={`py-2 text-right font-semibold text-slate-800 ${T.tiny}`}>Revenue (₹)</th>
+                              <th className={`py-2 text-right font-semibold text-slate-800 ${T.tiny}`}>Revenue (GMV)</th>
                             </tr>
                           </thead>
                           <tbody>

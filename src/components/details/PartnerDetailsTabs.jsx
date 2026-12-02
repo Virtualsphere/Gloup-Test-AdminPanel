@@ -399,7 +399,7 @@ export const AnalyticsTab = ({ data, loading, periodLabel, comparison, daily }) 
         </Card>
 
         <Card className={PAD}>
-          <CardHeader title="Revenue by Category" subtitle={`GMV per service category · ${periodLabel}`} />
+          <CardHeader title="Revenue by Category (GMV)" subtitle={`GMV per service category · ${periodLabel}`} />
           {split.length ? (
             <ul className="mt-4 flex flex-col gap-3.5">
               {split.map((s) => (

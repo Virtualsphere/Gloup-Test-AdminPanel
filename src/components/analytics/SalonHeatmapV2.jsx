@@ -119,9 +119,9 @@ const METRICS = {
     unit: "bookings",
   },
   revenue: {
-    mapLabel: "Revenue Heatmap",
-    rankLabel: "By Revenue",
-    legendTitle: "Revenue Density",
+    mapLabel: "Revenue Heatmap (GMV)",
+    rankLabel: "By Revenue (GMV)",
+    legendTitle: "Revenue Density (GMV)",
     note: "GMV concentration based on served bookings",
     value: (area) => area.gmv,
     format: (value) => money(value),

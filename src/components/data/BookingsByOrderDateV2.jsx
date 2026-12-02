@@ -62,9 +62,10 @@ import { isOverallRange, overallRange } from "../../utils/overall";
 // booking-type filters). Like the V1 page it filters on the appointment date
 // (booking_date), despite the page name. Counts (KPIs, status donut, today's
 // activity) are getBookingsListV2 totals with limit 1, always paid only;
-// Top Performing Salon is /getTopSalonsByDateRange; revenue, avg order value,
-// today's revenue and peak hours are /getBookingsSummaryV2 (revenue uses the
-// invoice pages' pricing rule, peak hours = hour the booking was placed).
+// Top Performing Salon is /getTopSalonsByDateRange; GMV, avg order value,
+// today's GMV and peak hours are /getBookingsSummaryV2 (GMV = money paid to
+// partners, the same rule as every other GMV; peak hours = hour the booking
+// was placed).
 // ---------------------------------------------------------------------------
 
 const DESIGN_WIDTH = 1320;
@@ -666,7 +667,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
     };
   }, [dispatch, fromDate, toDate, reloadKey]);
 
-  // ---- Revenue (invoice rule), AOV, today's revenue, booking hours ---------
+  // ---- GMV (paid to partners), AOV, today's GMV, booking hours -------------
   // The previous equal period is fetched too, for the KPI deltas.
   useEffect(() => {
     let cancelled = false;
@@ -906,7 +907,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
     { label: "Booked", value: fmtInt(byStatus.booked), note: noteOf(byStatus.booked), icon: Package, color: AMBER, solid: true },
     { label: "Cancelled", value: fmtInt(byStatus.cancelled), note: noteOf(byStatus.cancelled), icon: XCircle, color: RED, solid: true, round: true },
     {
-      label: "Total Revenue",
+      label: "Total GMV",
       value: cur ? `₹${Math.round(cur.revenue).toLocaleString("en-IN")}` : DASH,
       delta: toDelta(cur && prev ? pctChange(cur.revenue, prev.revenue) : null),
       sub: compareLabel,
@@ -1480,7 +1481,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
                 <div className="flex items-center justify-between gap-2">
                   <span className={`flex min-w-0 items-center gap-2 text-slate-600 ${T.sm}`}>
                     <IndianRupee size={14} className="shrink-0" style={{ color: GREEN }} />
-                    <span className="truncate">Revenue</span>
+                    <span className="truncate">GMV</span>
                   </span>
                   <span className={`shrink-0 whitespace-nowrap font-bold text-slate-900 ${T.sm}`}>
                     {cur ? `₹${Math.round(cur.today.revenue).toLocaleString("en-IN")}` : DASH}
@@ -1535,7 +1536,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
                   <p className={`mt-1 flex items-center gap-3 ${T.sm}`}>
                     <span className="text-slate-500">{fmtInt(topSalon.salon.bookings)} bookings</span>
                     <span className="font-semibold text-emerald-500">
-                      ₹{Math.round(topSalon.salon.revenue).toLocaleString("en-IN")} revenue
+                      ₹{Math.round(topSalon.salon.revenue).toLocaleString("en-IN")} GMV
                     </span>
                   </p>
                 </div>
