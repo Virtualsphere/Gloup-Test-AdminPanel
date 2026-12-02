@@ -1988,8 +1988,8 @@ const PartnerDetails = ({ title }) => {
                             <td className="border-x border-neutral-200 px-4 py-3">₹{item.discounted_amount}</td>
                             <td className="border-x border-neutral-200 px-4 py-3">
                               {isImportant
-                                ? "—"
-                                : `₹${(Number(item.amount || 0) - Number(item.discounted_amount || 0)).toFixed(2)}`}
+                                ? `₹${(Number(item.amount || 0) - Number(item.discounted_amount || 0)).toFixed(2)}`
+                                : "—"}
                             </td>
                             <td
                               className="border-x border-neutral-200 px-4 py-3"

@@ -591,7 +591,7 @@ const AnalyticsIntelligenceV2 = () => {
       columns: PROFIT_COLUMNS,
       rows: profRows,
       note: prof
-        ? `GloUp revenue = platform fees paid on served bookings + subscription fees deducted from payouts. Contribution = revenue − CAC (GloUp-funded discounts). Margin = contribution ÷ GMV. High ≥ 20%, Medium ≥ 10%, Low ≥ 0%, else Negative.`
+        ? `GloUp revenue = platform fees paid on served bookings + subscription fees deducted from payouts. Contribution = revenue − CAC (payout − payin on important services). Margin = contribution ÷ GMV. High ≥ 20%, Medium ≥ 10%, Low ≥ 0%, else Negative.`
         : null,
       onExport: exportRows("salon_profitability", PROFIT_COLUMNS, profRows),
     },

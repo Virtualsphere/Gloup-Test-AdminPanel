@@ -1027,7 +1027,7 @@ export const ServicesTab = ({ storeId }) => {
                       </span>
                     </Td>
                     <Td right>{money(s.discounted_amount)}</Td>
-                    <Td right>{important ? DASH : money(Number(s.amount || 0) - Number(s.discounted_amount || 0))}</Td>
+                    <Td right>{important ? money(Number(s.amount || 0) - Number(s.discounted_amount || 0)) : DASH}</Td>
                     <Td right>
                       {editingAmount === s.id ? (
                         <input

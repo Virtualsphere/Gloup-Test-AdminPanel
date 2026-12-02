@@ -516,7 +516,7 @@ const HOW_IT_WORKS = [
       "Revenue: what Gloup itself earns - the platform fee customers paid on bookings that weren't cancelled or refunded, plus manual subscription fees (incl. GST) collected from salon payouts, counted on the day the payout was marked paid.",
       "GMV: the value of what customers booked, on paid bookings that weren't cancelled or refunded, by appointment date. Each service counts at what the customer was charged for it (after the service discount), except \"important\" services, which count at their original price. Prices are the ones saved on the booking; coupons, GST and the platform fee are not included.",
       "Cancellations: paid bookings later cancelled or refunded. Cancellation rate = cancellations ÷ bookings.",
-      "CAC spend: the discount Gloup funds on each booking (the service's list price when it was booked minus what the customer paid, nothing for \"important\" services), so later price edits don't change past months. CAC per booking = CAC spend ÷ non-cancelled bookings.",
+      "CAC spend: counted on \"important\" services only - the payout to the salon when it was booked minus the payin the customer paid. Normal services and combos add nothing. Prices are taken from when the booking was made, so later price edits don't change past months. CAC per booking = CAC spend ÷ non-cancelled bookings.",
       "Users, partners and subscriptions are running totals at the end of the period. Users count from their registration date; users older than that field with no history are counted as existing from the start.",
     ],
   },
@@ -1177,9 +1177,8 @@ const DashboardV2 = ({ title = "Dashboard" }) => {
             </ViewLink>
           </Card>
 
-          {/* Acquisition cost & marketing efficiency. CAC here is what the
-              invoice page calls "Acquisition Cost": the discount Gloup funds
-              on each non-important service. */}
+          {/* Acquisition cost & marketing efficiency. CAC here is payout −
+              payin on important services only (backend ITEM_CAC_SQL). */}
           <Card>
             <CardTitle
               right={
@@ -1225,7 +1224,7 @@ const DashboardV2 = ({ title = "Dashboard" }) => {
             </p>
 
             <div className="mt-2 flex items-center gap-4">
-              <LegendDot color={BRAND} label="Discounts funded (CAC)" />
+              <LegendDot color={BRAND} label="Important services (CAC)" />
               <span className={`text-slate-400 ${T.sm}`}>
                 Meta / Other / Organic split: backend pending
               </span>
