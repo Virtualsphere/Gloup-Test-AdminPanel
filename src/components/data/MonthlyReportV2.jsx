@@ -57,7 +57,7 @@ import SelectMenu from "../common/Select";
 // paid bookings; "served" = paid and not cancelled / refunded. Amount Paid In
 // = invoice value (same pricing as the invoice pages). Platform fee = sum of
 // the fee stored on each served booking (appointments.platform_fee). CAC =
-// discount Gloup funds per booking.
+// payout − payin on important services only (normal services add nothing).
 // ---------------------------------------------------------------------------
 
 const DESIGN_WIDTH = 1460;
@@ -262,7 +262,7 @@ const HOW_IT_WORKS = [
   "Amount Paid In is the invoice value - important services at full price, the rest at what the customer paid (same as the invoice pages).",
   "Platform fee = the fee customers actually paid on served (paid, not cancelled) bookings, as stored on each booking.",
   "Payout is what was paid out to the salon for that month's visit days, after any subscription fee.",
-  "CAC is the discount Gloup funds per booking. Ratings are all-time, active reviews only.",
+  "CAC is payout − payin on important services only. Ratings are all-time, active reviews only.",
 ];
 
 // Title, subtitle and header affordances live in the app bar, not the canvas.
