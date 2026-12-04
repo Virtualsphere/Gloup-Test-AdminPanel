@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import {
+  BadgeCheck,
   BarChart3,
   Building2,
   CalendarDays,
@@ -905,6 +906,8 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
     },
     { label: "Completed", value: fmtInt(byStatus.completed), note: noteOf(byStatus.completed), icon: CheckCircle2, color: GREEN, solid: true, round: true },
     { label: "Booked", value: fmtInt(byStatus.booked), note: noteOf(byStatus.booked), icon: Package, color: AMBER, solid: true },
+    // Older status (paid, accepted by the salon); still part of Total Bookings.
+    { label: "Confirmed", value: fmtInt(byStatus.confirmed), note: noteOf(byStatus.confirmed), icon: BadgeCheck, color: BLUE, solid: true, round: true },
     { label: "Cancelled", value: fmtInt(byStatus.cancelled), note: noteOf(byStatus.cancelled), icon: XCircle, color: RED, solid: true, round: true },
     {
       label: "Total GMV",
@@ -1002,7 +1005,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
         {/* ---------------------------------------------------------------- */}
         {/* KPI row                                                           */}
         {/* ---------------------------------------------------------------- */}
-        <div className={`grid grid-cols-6 ${WRAP[6]} ${GAP}`}>
+        <div className={`grid grid-cols-7 ${WRAP[7]} ${GAP}`}>
           {kpis.map(({ icon: Icon, ...kpi }) => (
             <Card key={kpi.label} className="p-3.5">
               <div className="flex items-center gap-2">
@@ -1025,7 +1028,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
                 {kpi.value}
               </p>
 
-              <p className={`mt-1 whitespace-nowrap ${T.sm}`}>
+              <p className={`mt-1 truncate ${T.sm}`}>
                 {kpi.delta ? (
                   <>
                     <Delta value={kpi.delta.value} up={kpi.delta.up} />{" "}
