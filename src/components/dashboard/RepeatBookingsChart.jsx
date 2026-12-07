@@ -17,13 +17,13 @@ const RepeatBookingsChart = ({ data }) => {
   }));
 
   return (
-    <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+    <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 h-full flex flex-col">
       <div className="mb-4">
         <h3 className="text-base sm:text-lg font-bold text-gray-900">Repeat Bookings by Month</h3>
         <p className="text-xs sm:text-sm text-gray-500">% of each month's customers who had booked before</p>
       </div>
 
-      <div className="h-64">
+      <div className="h-64 xl:h-auto xl:flex-1 xl:min-h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} margin={{ top: 20, right: 10, left: -20, bottom: 0 }}>
             <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#6B7280" }} axisLine={false} tickLine={false} />

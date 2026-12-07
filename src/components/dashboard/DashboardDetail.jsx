@@ -37,7 +37,6 @@ import { Link } from "react-router-dom";
 import "swiper/css";
 import "swiper/css/autoplay";
 import CustomerFunnel from "./CustomerFunnel";
-import CustomerSegments from "./CustomerSegments";
 import RepeatBookingsChart from "./RepeatBookingsChart";
 import SparklineStatCard from "./SparklineStatCard";
 import { useNavigate } from "react-router-dom";
@@ -520,14 +519,9 @@ const DashboardDetail = ({ data }) => {
           />
         </div>
 
-        {/* Funnel + Segments */}
+        {/* Funnel + Repeat Bookings by Month */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6 items-stretch">
           <CustomerFunnel data={data?.customer_funnel} />
-          <CustomerSegments data={data?.customer_segments} />
-        </div>
-
-        {/* Repeat Bookings by Month */}
-        <div className="mb-6">
           <RepeatBookingsChart data={data?.repeat_booking_rate_by_month} />
         </div>
 
@@ -619,7 +613,12 @@ const DashboardDetail = ({ data }) => {
           />
           <MetricCard
             title="Cancelled/Refunded Orders"
-            value={data?.cancelled_refunded_orders || 0}
+            // Paid-and-cancelled / refunded; old backends send only the total.
+            value={
+              data?.cancelled_orders != null
+                ? `${data.cancelled_orders}/${data?.refunded_orders || 0}`
+                : data?.cancelled_refunded_orders || 0
+            }
             icon={TrendingDown}
             color="#EF4444"
           />
