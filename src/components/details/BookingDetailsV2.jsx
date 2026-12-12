@@ -22,15 +22,20 @@ import {
   PlusCircle,
   Printer,
   RotateCcw,
+  AlertCircle,
   Star,
   StickyNote,
+  Wallet,
   XCircle,
+  Zap,
 } from "lucide-react";
 import {
   bookingpdfDownload,
   getBookingById,
+  razorpayRefund,
   refundBooking,
   updateBookingStatus,
+  walletRefund,
 } from "../../redux/slices/bookingSlice";
 import { fetchUserProfileV2, fetchUsersListV2 } from "../../redux/slices/allUsersSlice";
 import { pick } from "../../utils/format";
@@ -54,8 +59,11 @@ import { Card, Chip as BaseChip } from "../v2/ui";
 // phone through /getUsersListV2.
 //
 // Actions are the V1 booking page's (/bookings/:id), on the same APIs: confirm / mark completed /
-// cancel (/updateBookingStatus), refund (/refundbookings) and the invoice PDF
-// (/downloadBookingPDF). The page refetches after each one and every 5 minutes.
+// cancel (/updateBookingStatus) and the invoice PDF (/downloadBookingPDF). Refund Booking offers
+// an instant or a 5-7 day Razorpay refund (/razorpayrefund; the booking shows "Refunding" until
+// Razorpay's webhook confirms it, or the failure reason with Retry Refund), a refund to the
+// customer's Gloup wallet (/walletrefund, at once) and the manual "Mark refunded" (/refundbookings).
+// The page refetches after each one and every 5 minutes.
 //
 // No data source yet, so shown empty or "Not recorded": feedback (a review
 // belongs to a salon, not a booking), reminders, notes, booking source, IP
@@ -110,17 +118,32 @@ const PAYMENT_STYLES = {
   Paid: "bg-emerald-50 text-emerald-600",
   Unpaid: "bg-rose-50 text-rose-500",
   Failed: "bg-slate-100 text-slate-500",
+  Refunding: "bg-amber-50 text-amber-600",
+  "Refund failed": "bg-rose-50 text-rose-500",
   Refunded: "bg-violet-50 text-violet-600",
 };
 
 // Both spellings are written by the booking flow.
 const PAID_STATUSES = ["success", "sucssess"];
 
+// "Refunding": a Razorpay refund started from the panel, waiting for
+// Razorpay's webhook to confirm it (refund_status 'processing').
 const paymentLabel = (booking) => {
   if (booking.status === "refunded") return "Refunded";
+  if (booking.refund_status === "processing") return "Refunding";
   if (PAID_STATUSES.includes(booking.payment_status)) return "Paid";
   if (booking.payment_status === "failed") return "Failed";
   return "Unpaid";
+};
+
+const REFUND_SPEED_LABEL = { instant: "Instant", normal: "5–7 days" };
+
+// How a refund was (or is being) made, for the Payments tab.
+const refundMethodLabel = (b) => {
+  if (b.refund_method === "wallet") return "Gloup wallet";
+  if (b.refund_method === "manual") return "Razorpay (manual)";
+  if (b.refund_speed) return `Razorpay · ${REFUND_SPEED_LABEL[b.refund_speed] || b.refund_speed}`;
+  return DASH;
 };
 
 const CONFIRM_COPY = {
@@ -129,16 +152,38 @@ const CONFIRM_COPY = {
     body: (b) => `Booking #${b.id} for ${b.user_name || "this customer"} at ${b.salon_name || "the salon"} will be cancelled. This can't be undone.`,
     action: "Cancel booking",
   },
-  // Refunds are manual: card / UPI on the Razorpay dashboard, wallet-paid
-  // bookings credited back to the wallet by /refundbookings.
+  // Razorpay refunds of the full amount paid (/razorpayrefund). The booking
+  // shows "Refunding" until Razorpay's webhook confirms it.
+  instant: {
+    title: "Refund instantly through Razorpay?",
+    body: (b) => `${inr(b.payable_amount)} goes back to the customer's original payment method, usually within minutes. Razorpay charges a fee for each instant refund. The customer gets a "refund credited" WhatsApp message once Razorpay confirms it.`,
+    action: "Refund instantly",
+    dismiss: "Not now",
+  },
+  normal: {
+    title: "Refund through Razorpay in 5–7 days?",
+    body: (b) => `${inr(b.payable_amount)} goes back to the customer's original payment method. Their bank takes 5–7 business days and there's no Razorpay fee. The customer gets a WhatsApp refund message now.`,
+    action: "Start refund",
+    dismiss: "Not now",
+  },
+  // Credited to the customer's Gloup wallet at once (/walletrefund).
+  wallet: {
+    title: "Refund to the customer's wallet?",
+    body: (b) => `${inr(b.payable_amount)} is added to ${b.user_name || "the customer"}'s Gloup wallet right away${b.razorpay_paid ? " - nothing goes back to their card or UPI" : ""}. The booking is set to Refunded and the customer gets a WhatsApp message with their new wallet balance.`,
+    action: "Refund to wallet",
+    dismiss: "Not now",
+  },
+  // Manual fallback: the payment must already be refunded on the Razorpay dashboard.
   refund: {
     title: "Mark this booking as refunded?",
-    body: (b) => b.wallet_paid
-      ? `Booking #${b.id} was paid from the Gloup wallet. ${inr(b.payable_amount)} goes back to the customer's wallet, the booking is set to Refunded and the customer gets a WhatsApp refund message.`
-      : `Refund ${inr(b.payable_amount)} on the Razorpay dashboard first - no money is sent from here. Booking #${b.id} is then set to Refunded and the customer gets a WhatsApp refund message.`,
+    body: (b) => `Only if you already refunded ${inr(b.payable_amount)} by hand on the Razorpay dashboard - no money is sent from here. Booking #${b.id} is then set to Refunded and the customer gets a WhatsApp refund message.`,
     action: "Mark refunded",
+    dismiss: "Not now",
   },
 };
+
+// Some titles / button labels depend on the booking.
+const copyText = (value, b) => (typeof value === "function" ? value(b) : value);
 
 const TABS = ["Services", "Payments", "Reminders", "History"];
 
@@ -334,16 +379,17 @@ const Timeline = ({ steps }) => (
 // canvas would be positioned (and scaled) relative to it.
 const ConfirmDialog = ({ kind, booking, busy, reference, onReference, onCancel, onConfirm }) => {
   const copy = CONFIRM_COPY[kind];
+  const title = copyText(copy.title, booking);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={busy ? undefined : onCancel}>
       <div
         role="alertdialog"
         aria-modal="true"
-        aria-label={copy.title}
+        aria-label={title}
         className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-base font-extrabold text-slate-900">{copy.title}</h2>
+        <h2 className="text-base font-extrabold text-slate-900">{title}</h2>
         <p className="mt-2 text-sm text-slate-600">{copy.body(booking)}</p>
         {kind === "refund" && !booking.wallet_paid && (
           <label className="mt-4 block text-xs font-semibold text-slate-600">
@@ -366,7 +412,7 @@ const ConfirmDialog = ({ kind, booking, busy, reference, onReference, onCancel, 
             disabled={busy}
             className="rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
           >
-            Keep booking
+            {copy.dismiss || "Keep booking"}
           </button>
           <button
             type="button"
@@ -374,7 +420,7 @@ const ConfirmDialog = ({ kind, booking, busy, reference, onReference, onCancel, 
             disabled={busy}
             className="rounded-lg bg-rose-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
           >
-            {busy ? "Working…" : copy.action}
+            {busy ? "Working…" : copyText(copy.action, booking)}
           </button>
         </div>
       </div>
@@ -434,11 +480,13 @@ const BookingDetailsV2 = () => {
 
   const [tab, setTab] = useState(TABS[0]);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirming, setConfirming] = useState(null); // "cancel" | "refund"
+  const [confirming, setConfirming] = useState(null); // "cancel" | "instant" | "normal" | "wallet" | "refund"
   const [refundReference, setRefundReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [customer, setCustomer] = useState(null); // { id, data } | { id: null } | { failed }
+  const [refundMenuOpen, setRefundMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const refundMenuRef = useRef(null);
 
   // The slice keeps the last booking fetched - ignore it until it's this one.
   const booking = bookingView && String(bookingView.id) === String(id) ? bookingView : null;
@@ -487,6 +535,14 @@ const BookingDetailsV2 = () => {
     return () => document.removeEventListener("mousedown", close);
   }, [menuOpen]);
 
+  // Same for the Refund Booking menu.
+  useEffect(() => {
+    if (!refundMenuOpen) return undefined;
+    const close = (e) => refundMenuRef.current && !refundMenuRef.current.contains(e.target) && setRefundMenuOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [refundMenuOpen]);
+
   if (!booking) {
     return (
       <>
@@ -532,14 +588,30 @@ const BookingDetailsV2 = () => {
   const canConfirm = status === "booked";
   const canComplete = status === "confirmed";
   const canCancel = ["booked", "confirmed"].includes(status);
-  // Same rule as /refundbookings: paid, and cancelled or completed.
+  // Same rule as the backend: paid, cancelled or completed, and no Razorpay
+  // refund under way. A failed one can be started again.
   const isPaid = PAID_STATUSES.includes(booking.payment_status);
-  const canRefund = isPaid && ["cancelled", "completed"].includes(status);
+  const refundProcessing = booking.refund_status === "processing";
+  const refundFailed = booking.refund_status === "failed" && status !== "refunded";
+  const canRefund = isPaid && ["cancelled", "completed"].includes(status) && !refundProcessing;
   const refundBlocked =
     status === "refunded" ? "Already refunded"
+    : refundProcessing ? "A Razorpay refund is in progress"
     : !isPaid ? "Only paid bookings can be refunded"
     : canRefund ? undefined
     : "Cancel the booking first - only cancelled or completed bookings can be refunded";
+  // Razorpay-paid: instant or 5-7 day refund, the wallet, or the manual fallback.
+  // Wallet-paid: only the wallet.
+  const refundOptions = [
+    booking.razorpay_paid && { key: "instant", label: "Instant refund", sub: "Within minutes · Razorpay fee", icon: Zap },
+    booking.razorpay_paid && { key: "normal", label: "Refund in 5–7 days", sub: "No fee · bank takes 5–7 days", icon: RotateCcw },
+    { key: "wallet", label: "Refund to wallet", sub: "Added to the Gloup wallet at once", icon: Wallet },
+    !booking.wallet_paid && { key: "refund", label: "Mark refunded (manual)", sub: "Already refunded on Razorpay", icon: CheckCircle2 },
+  ].filter(Boolean);
+  const openRefund = () => {
+    if (refundOptions.length === 1) setConfirming(refundOptions[0].key);
+    else setRefundMenuOpen((open) => !open);
+  };
 
   // Timeline: what the status implies. Times only where the API has them.
   const timeline = (() => {
@@ -581,15 +653,28 @@ const BookingDetailsV2 = () => {
       if (await changeStatus("cancelled")) setConfirming(null);
       return;
     }
+    const viaRazorpay = confirming === "instant" || confirming === "normal";
     setBusy(true);
     try {
-      const res = await dispatch(refundBooking({ id: booking.id, refund_reference: refundReference })).unwrap();
+      // Instant / 5-7 day refund through Razorpay, to the wallet, or the manual "Mark refunded".
+      const res = await dispatch(
+        viaRazorpay
+          ? razorpayRefund({ id: booking.id, speed: confirming })
+          : confirming === "wallet"
+            ? walletRefund({ id: booking.id })
+            : refundBooking({ id: booking.id, refund_reference: refundReference })
+      ).unwrap();
       toast.success(typeof res?.data === "string" ? res.data : `Booking #${booking.id} marked refunded`, { id: "booking-detail-action" });
       setConfirming(null);
       setRefundReference("");
       reload();
     } catch (message) {
       toast.error(message || `Couldn't refund booking #${booking.id}`, { id: "booking-detail-action" });
+      // A refund Razorpay refused is saved as failed, with its reason.
+      if (viaRazorpay) {
+        setConfirming(null);
+        reload();
+      }
     } finally {
       setBusy(false);
     }
@@ -837,17 +922,42 @@ const BookingDetailsV2 = () => {
             <CardTitle
               right={
                 <span className="flex items-center gap-2.5">
-                  <span title={refundBlocked}>
+                  <span title={refundBlocked} className="relative" ref={refundMenuRef}>
                     <button
                       type="button"
-                      onClick={() => setConfirming("refund")}
+                      onClick={openRefund}
                       disabled={!canRefund || busy}
+                      aria-haspopup={refundOptions.length > 1 ? "menu" : undefined}
+                      aria-expanded={refundOptions.length > 1 ? refundMenuOpen : undefined}
                       className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-semibold transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 ${T.sm}`}
                       style={{ borderColor: "#FDA29B", color: RED }}
                     >
                       <RotateCcw size={13} className="shrink-0" />
-                      Refund Booking
+                      {refundFailed ? "Retry Refund" : "Refund Booking"}
+                      {refundOptions.length > 1 && <ChevronDown size={13} className="shrink-0" />}
                     </button>
+                    {refundMenuOpen && (
+                      <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-[230px] rounded-xl border border-[#E6E8F0] bg-white py-1 shadow-lg">
+                        {refundOptions.map(({ key, label, sub, icon: Icon }) => (
+                          <button
+                            key={key}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setRefundMenuOpen(false);
+                              setConfirming(key);
+                            }}
+                            className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-slate-50"
+                          >
+                            <Icon size={13} className="mt-[2px] shrink-0 text-rose-500" />
+                            <span className="min-w-0 leading-tight">
+                              <span className={`block font-semibold text-slate-800 ${T.sm}`}>{label}</span>
+                              <span className={`mt-0.5 block text-slate-400 ${T.xxs}`}>{sub}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </span>
                   <button
                     type="button"
@@ -864,6 +974,30 @@ const BookingDetailsV2 = () => {
             >
               Booking Details
             </CardTitle>
+
+            {/* A Razorpay refund started from the panel: waiting for Razorpay, or refused. */}
+            {refundProcessing && (
+              <div className={`mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-amber-700 ${T.sm}`}>
+                <Clock size={14} className="mt-[1px] shrink-0" />
+                <span className="leading-snug">
+                  <span className="font-semibold">
+                    {booking.refund_speed === "instant" ? "Instant refund processing" : "Refund processing (5–7 days)"}
+                  </span>
+                  {` - started ${fmtDateTime(booking.refund_requested_at)}`}
+                  {booking.razorpay_refund_id ? `, Razorpay refund ${booking.razorpay_refund_id}` : ""}
+                  . The booking turns Refunded when Razorpay confirms it.
+                </span>
+              </div>
+            )}
+            {refundFailed && (
+              <div className={`mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-600 ${T.sm}`}>
+                <AlertCircle size={14} className="mt-[1px] shrink-0" />
+                <span className="leading-snug">
+                  <span className="font-semibold">Refund failed:</span> {booking.refund_error || "Razorpay could not refund this payment."}{" "}
+                  The booking is still paid - use Retry Refund to try again.
+                </span>
+              </div>
+            )}
 
             <div className={`mt-4 grid ${DETAIL_COLS} items-start ${GAP}`}>
               <div className={`flex min-w-0 flex-col ${GAP}`}>
@@ -1029,21 +1163,28 @@ const BookingDetailsV2 = () => {
                       <td className="truncate px-3 py-3">{transactionId || DASH}</td>
                       <td className="px-3 py-3">{fmtDateTime(bookedOn)}</td>
                     </tr>
-                    {status === "refunded" && (
-                      <tr className={`border-t border-slate-100 text-slate-800 ${T.sm}`}>
-                        <td className="px-3 py-3 font-semibold">
-                          {booking.refund_amount == null ? DASH : `- ${inr(booking.refund_amount)}`}
-                        </td>
-                        <td className="px-3 py-3">
-                          <Chip className={PAYMENT_STYLES.Refunded}>Refunded</Chip>
-                        </td>
-                        <td className="truncate px-3 py-3">
-                          {booking.refund_method === "wallet" ? "Gloup wallet" : booking.refund_method === "manual" ? "Razorpay (manual)" : DASH}
-                        </td>
-                        <td className="truncate px-3 py-3">{booking.refund_reference || DASH}</td>
-                        <td className="px-3 py-3">{fmtDateTime(booking.refunded_at)}</td>
-                      </tr>
-                    )}
+                    {/* The refund: done, still with Razorpay, or refused. The ID is the bank
+                        reference once Razorpay has processed it, else Razorpay's refund id. */}
+                    {(status === "refunded" || refundProcessing || refundFailed) && (() => {
+                      const refundLabel = status === "refunded" ? "Refunded" : refundProcessing ? "Refunding" : "Refund failed";
+                      return (
+                        <tr className={`border-t border-slate-100 text-slate-800 ${T.sm}`}>
+                          <td className="px-3 py-3 font-semibold">
+                            {booking.refund_amount == null ? DASH : `- ${inr(booking.refund_amount)}`}
+                          </td>
+                          <td className="px-3 py-3">
+                            <Chip className={PAYMENT_STYLES[refundLabel]}>{refundLabel}</Chip>
+                          </td>
+                          <td className="truncate px-3 py-3">{refundMethodLabel(booking)}</td>
+                          <td className="truncate px-3 py-3" title={booking.razorpay_refund_id || undefined}>
+                            {booking.refund_reference || booking.razorpay_refund_id || DASH}
+                          </td>
+                          <td className="px-3 py-3">
+                            {fmtDateTime(status === "refunded" ? booking.refunded_at : booking.refund_requested_at)}
+                          </td>
+                        </tr>
+                      );
+                    })()}
                   </tbody>
                 </table>
               )}

@@ -58,6 +58,9 @@ import { isOverallRange, overallRange } from "../../utils/overall";
 // salon's payout_frequency decides when a day's money is DUE: daily = next
 // day, weekly = the Monday after its week, monthly = the 1st of next month.
 // Statuses: Scheduled (not due yet), Due, Overdue (due 3+ days), Paid.
+// "Total Amount Paid In" is what customers paid through Razorpay (after coupon,
+// with GST and platform fee) for visits in the range, minus refunded bookings;
+// "Total Invoiced" and the table's amounts are the salons' invoice value.
 //
 // Data (invoiceSlice):
 //   /getInvoicePayoutsSummaryV2   KPIs, schedule overview, month summary
@@ -789,7 +792,7 @@ const InvoicePayoutsV2 = ({ title = "Invoices & Payouts" }) => {
     { label: "Paid Invoices", value: fmtInt(cur?.paid_invoices), delta: delta(cur?.paid_invoices, prev?.paid_invoices), icon: ClipboardCheck, color: GREEN, tint: "#E1F7EC" },
     { label: "Pending Invoices", value: fmtInt(cur?.pending_invoices), delta: delta(cur?.pending_invoices, prev?.pending_invoices), goodWhenUp: false, icon: Clock, color: AMBER, tint: "#FFF2DC" },
     { label: "Overdue Invoices", value: fmtInt(cur?.overdue_invoices), delta: delta(cur?.overdue_invoices, prev?.overdue_invoices), goodWhenUp: false, icon: AlertTriangle, color: RED, tint: "#FDE7E7" },
-    { label: "Total Amount Paid In", value: fmtMoney(cur?.gross), money: true, delta: delta(cur?.gross, prev?.gross), note: "Customers' payments", icon: IndianRupee, color: BLUE, tint: "#E1F0FF" },
+    { label: "Total Amount Paid In", value: fmtMoney(cur?.razorpay_received), money: true, delta: delta(cur?.razorpay_received, prev?.razorpay_received), note: "Received through Razorpay", icon: IndianRupee, color: BLUE, tint: "#E1F0FF" },
     { label: "Total Payout (All Time)", value: fmtMoney(totals?.paid_out_all_time), money: true, note: `${fmtInt(totals?.payouts_all_time)} payouts`, icon: Wallet, color: VIOLET, tint: "#EDE7FF" },
     { label: "Pending Payout (All)", value: fmtMoney(totals?.unpaid_gross), money: true, note: "Before subscription fees", icon: CheckCircle2, color: GREEN, tint: "#E1F7EC" },
     { label: "Overdue Payout", value: fmtMoney(totals?.overdue_gross), money: true, danger: true, note: `(Due for ${summary?.overdue_grace_days ?? 3}+ days)`, icon: AlertOctagon, color: RED, tint: "#FDE7E7" },
