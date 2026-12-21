@@ -294,6 +294,70 @@ export const refundBooking = createAsyncThunk(
   }
 );
 
+// Refund to the customer's Gloup wallet: credited at once, the booking is
+// refunded straight away (/walletrefund).
+export const walletRefund = createAsyncThunk(
+  "allBookings/walletRefund",
+  async ({ id }, { rejectWithValue }) => {
+    try {
+      const res = await api.post(`/admin/app/walletrefund`,
+        { id },
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          withCredentials: false,
+        });
+      return res.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.error?.message || error.message || "Refund failed");
+    }
+  }
+);
+
+// Ask Razorpay about a refund that is still "Refunding" and apply its answer.
+// Returns { status: "processed" | "pending" | "failed" | "not_started", message }.
+export const checkRefundStatus = createAsyncThunk(
+  "allBookings/checkRefundStatus",
+  async ({ id }, { rejectWithValue }) => {
+    try {
+      const res = await api.post(`/admin/app/checkrefundstatus`,
+        { id },
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          withCredentials: false,
+        });
+      return res.data?.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.error?.message || error.message || "Couldn't check the refund");
+    }
+  }
+);
+
+// Refund through Razorpay: speed "instant" (minutes, fee per refund) or
+// "normal" (free, 5-7 business days). The booking shows "Refund processing"
+// until Razorpay's webhook confirms it.
+export const razorpayRefund = createAsyncThunk(
+  "allBookings/razorpayRefund",
+  async ({ id, speed }, { rejectWithValue }) => {
+    try {
+      const res = await api.post(`/admin/app/razorpayrefund`,
+        { id, speed },
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          withCredentials: false,
+        });
+      return res.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.error?.message || error.message || "Refund failed");
+    }
+  }
+);
+
 
 
 /* ============================

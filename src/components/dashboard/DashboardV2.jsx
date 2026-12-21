@@ -586,8 +586,8 @@ const HowItWorksModal = ({ dataStartDate, onClose }) => {
 
         <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
           {dataStartDate
-            ? `Booking, revenue, CAC and partner numbers only count activity from ${dataStartDate} (the go-live date set on the V1 dashboard).`
-            : "No go-live date is set, so booking, revenue, CAC and partner numbers cover all time."}{" "}
+            ? `Booking, revenue, GMV and CAC numbers only count activity from ${dataStartDate} (the go-live date set on the V1 dashboard). User, partner and subscription counts include everything before it.`
+            : "No go-live date is set, so booking, revenue, GMV and CAC numbers cover all time."}{" "}
           Meta reach, the ad-channel split and the area / price-point alerts need data the platform doesn&apos;t collect yet.
         </p>
       </div>

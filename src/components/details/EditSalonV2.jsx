@@ -22,10 +22,28 @@ import {
   Store,
   X,
 } from "lucide-react";
-import { FaBuilding, FaCar, FaCreditCard, FaSnowflake, FaStore, FaToilet, FaTv, FaUser, FaUsers, FaWheelchair, FaWifi } from "react-icons/fa";
+import {
+  FaBuilding,
+  FaCar,
+  FaCoffee,
+  FaConciergeBell,
+  FaCreditCard,
+  FaHome,
+  FaMusic,
+  FaSnowflake,
+  FaStore,
+  FaTint,
+  FaToilet,
+  FaTv,
+  FaUser,
+  FaUsers,
+  FaWallet,
+  FaWheelchair,
+  FaWifi,
+} from "react-icons/fa";
 import { MdChair, MdOutlineFace3, MdOutlineFace6 } from "react-icons/md";
 import { RiDiscountPercentFill } from "react-icons/ri";
-import { getAllPartnersList, getLanguageList, getPartnerDetail, getServiceProvidedForOptions } from "../../redux/slices/partnersSlice";
+import { getAllPartnersList, getAmenityList, getLanguageList, getPartnerDetail, getServiceProvidedForOptions } from "../../redux/slices/partnersSlice";
 import { savePartnerEdit } from "./PartnerDetails";
 import { DatePicker } from "../common/DatePicker";
 import SelectMenu from "../common/Select";
@@ -54,16 +72,24 @@ import { GOOGLE_MAPS_LOADER, HAS_MAPS_KEY } from "../../utils/googleMaps";
 // premium and the logo (13). Photos are required, not "(Optional)": the save
 // needs at least one.
 //
-// The rest of the mockup has no column yet: owner_name, salon_classification
-// ("A" | "B"), gloup_offer_status, ownership_type, uses_computer and
-// uses_billing_software (true / false), billing_software_name, opening_date
-// ("YYYY-MM-DD"), chair_count, employee_count, opening_time / closing_time
-// ("HH:mm"), working_days (["mon", ...]), amenities (AMENITIES values plus
-// "other"), amenities_other and notes. Save sends them to /editpartner under
-// those keys (arrays as JSON, like languages) and the form prefills from the
-// same keys, so they start working once the backend stores them. Until
-// store_details returns a section's keys, the note at the top names it and its
-// * fields aren't required.
+// The rest of the mockup is stored on the salon row (Store columns, sent to
+// /editpartner under these keys, arrays as JSON like languages, and returned
+// in store_details): owner_name, salon_classification ("A" | "B"),
+// gloup_offer_status, ownership_type, uses_computer and uses_billing_software
+// (true / false), billing_software_name, opening_date ("YYYY-MM-DD"),
+// chair_count, employee_count, opening_time / closing_time ("HH:mm"),
+// working_days (["mon", ...]), amenities_other and notes. Working hours and
+// days are display-only, by the client's decision: they never touch slots,
+// booking or the apps.
+//
+// Amenities are the master list (/getamenitylist, the Aminities table) and
+// `amenities` is the salon's ids, saved to StoreAminities - the same links the
+// partner and user apps show. "other" in the form list means amenities_other
+// is filled; the backend ignores it in `amenities`.
+//
+// All of these are optional (every salon starts with them blank). Against a
+// backend without these keys, the note at the top names the sections it
+// doesn't return.
 // ---------------------------------------------------------------------------
 
 const DESIGN_WIDTH = 1520;
@@ -83,7 +109,8 @@ const ROW2_COLS = `grid-cols-[500fr_492fr_275fr] ${WRAP.flow}`;
 const ROW3_COLS = `grid-cols-[536fr_746fr] ${WRAP.flow}`;
 const ROW5_COLS = `grid-cols-[516fr_766fr] ${WRAP[2]}`;
 const ROW6_COLS = `grid-cols-[766fr_516fr] ${WRAP[2]}`;
-const AMENITY_COLS = "grid-cols-[126fr_128fr_157fr_140fr_160fr_160fr_115fr_240fr] wrapped:grid-cols-4";
+// The master list is open-ended: 8 equal columns, "Other" takes two.
+const AMENITY_COLS = "grid-cols-8 wrapped:grid-cols-4";
 
 // Type scale in design px on the 1520px canvas.
 const T = {
@@ -136,15 +163,23 @@ const DAYS = [
   ["sat", "Sat"],
   ["sun", "Sun"],
 ];
-const AMENITIES = [
-  { value: "ac", lines: ["AC"], icon: FaSnowflake },
-  { value: "wifi", lines: ["WiFi"], icon: FaWifi },
-  { value: "car_parking", lines: ["Dedicated", "Car Parking"], icon: FaCar },
-  { value: "washroom", lines: ["Washroom"], icon: FaToilet },
-  { value: "wheelchair_access", lines: ["Wheelchair", "Accessibility"], icon: FaWheelchair },
-  { value: "card_machine", lines: ["Card Machine", "(UPI / Card)"], icon: FaCreditCard },
-  { value: "tv", lines: ["TV"], icon: FaTv },
+// Icon for a master-list amenity, picked from its name (the list's own `icon`
+// is an Iconify name for the apps). First match wins.
+const AMENITY_ICONS = [
+  [/wi-?fi|internet/, FaWifi],
+  [/wheel ?chair|accessib/, FaWheelchair],
+  [/air|\bac\b|cool/, FaSnowflake],
+  [/park/, FaCar],
+  [/wash|toilet|rest ?room/, FaToilet],
+  [/card|upi|payment/, FaCreditCard],
+  [/wallet/, FaWallet],
+  [/\btv\b|television/, FaTv],
+  [/beverage|bevarage|coffee|tea/, FaCoffee],
+  [/water/, FaTint],
+  [/music/, FaMusic],
+  [/home/, FaHome],
 ];
+const amenityIcon = (name) => AMENITY_ICONS.find(([re]) => re.test(name.toLowerCase()))?.[1] || FaConciergeBell;
 
 const pad = (n) => String(n).padStart(2, "0");
 const timeLabel = (hm) => moment(hm, "HH:mm").format("hh:mm A");
@@ -172,21 +207,13 @@ const PENDING_SECTIONS = [
 
 // Required whatever the API returns - the classic save checks these too.
 const ALWAYS_REQUIRED = new Set(["name", "phone", "email", "addressLine1", "city", "district", "state", "location", "images"]);
-// The mockup's * fields, required once store_details returns their key.
+// Mockup * fields, required once store_details returns their key. The new
+// profile fields (owner name, classification, offer status, ownership,
+// billing, opening date, capacity, working hours) are optional on purpose:
+// every salon starts with them blank, and requiring them would block any edit
+// until they were all filled in.
 const DESIGN_REQUIRED = {
-  owner_name: ["owner_name", "Enter the owner or manager name"],
   category: ["store_type", "Choose a salon category"],
-  salon_classification: ["salon_classification", "Choose a classification"],
-  gloup_offer_status: ["gloup_offer_status", "Choose an offer status"],
-  ownership_type: ["ownership_type", "Choose how the salon is run"],
-  uses_computer: ["uses_computer", "Choose Yes or No"],
-  uses_billing_software: ["uses_billing_software", "Choose Yes or No"],
-  opening_date: ["opening_date", "Pick the opening date"],
-  chair_count: ["chair_count", "Enter the chair count"],
-  employee_count: ["employee_count", "Enter the employee count"],
-  opening_time: ["opening_time", "Pick a time"],
-  closing_time: ["closing_time", "Pick a time"],
-  working_days: ["working_days", "Pick at least one day"],
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -264,7 +291,8 @@ const toForm = (d) => ({
   opening_time: str(d.opening_time).slice(0, 5),
   closing_time: str(d.closing_time).slice(0, 5),
   working_days: toList(d.working_days).map((day) => str(day).slice(0, 3).toLowerCase()),
-  amenities: toList(d.amenities).map(str),
+  // Master-list ids as strings, plus "other" when the free-text one is set.
+  amenities: [...toList(d.amenities).map(str), ...(str(d.amenities_other).trim() ? ["other"] : [])],
   amenities_other: str(d.amenities_other),
   notes: str(d.notes),
 });
@@ -299,15 +327,14 @@ const validate = (form, required) => {
   const design = (key) => required(key) && check(key, DESIGN_REQUIRED[key][1]);
 
   check("name", "Enter the salon name");
-  design("owner_name");
   check("phone", "Enter a valid 10-digit mobile number", /^[6-9]\d{9}$/.test(form.phone));
   check("addressLine1", "Enter the address");
   check("city", "Enter the city");
   check("email", "Enter a valid email address", EMAIL.test(form.email.trim()));
   if (form.whatsapp_number) check("whatsapp_number", "Enter a 10-digit number", /^\d{10}$/.test(form.whatsapp_number));
   if (!blank(form.income)) check("income", "Enter an amount", isNum(form.income));
-  ["category", "salon_classification", "gloup_offer_status", "ownership_type", "uses_computer", "uses_billing_software", "opening_date"].forEach(design);
-  ["chair_count", "employee_count", "opening_time", "closing_time", "working_days"].forEach(design);
+  design("category");
+  // Optional, but a filled-in pair must make sense.
   if (form.opening_time && form.closing_time) {
     check("closing_time", "Must be after the opening time", form.closing_time > form.opening_time);
   }
@@ -780,6 +807,7 @@ const EditSalonV2 = () => {
   const [saving, setSaving] = useState(false);
   const [serviceOptions, setServiceOptions] = useState([]);
   const [languageOptions, setLanguageOptions] = useState([]);
+  const [amenityOptions, setAmenityOptions] = useState([]);
 
   useEffect(() => {
     let alive = true;
@@ -814,6 +842,7 @@ const EditSalonV2 = () => {
     // A failed request leaves the error message (a string) in payload.
     dispatch(getServiceProvidedForOptions()).then((res) => setServiceOptions(Array.isArray(res.payload) ? res.payload : []));
     dispatch(getLanguageList()).then((res) => setLanguageOptions(Array.isArray(res.payload) ? res.payload : []));
+    dispatch(getAmenityList()).then((res) => setAmenityOptions(Array.isArray(res.payload) ? res.payload : []));
   }, [dispatch]);
 
   // City suggestions come from every partner's city - the list the Partners
@@ -924,6 +953,10 @@ const EditSalonV2 = () => {
   });
   const digits = (max) => (v) => v.replace(/\D/g, "").slice(0, max);
   const otherOn = f.amenities.includes("other");
+  const amenities = amenityOptions
+    .map((a) => ({ value: str(a.id), label: str(a.name).trim() }))
+    .filter((a) => a.value && a.label)
+    .map((a) => ({ ...a, icon: amenityIcon(a.label) }));
 
   return (
     <>
@@ -1208,7 +1241,7 @@ const EditSalonV2 = () => {
         {/* 9 */}
         <Section n={9} title="Amenities" hint="(Select all that apply)">
           <div role="group" aria-label="Amenities" className={`grid ${AMENITY_COLS} gap-2.5`}>
-            {AMENITIES.map((a) => {
+            {amenities.map((a) => {
               const on = f.amenities.includes(a.value);
               const Icon = a.icon;
               return (
@@ -1217,28 +1250,20 @@ const EditSalonV2 = () => {
                   type="button"
                   role="checkbox"
                   aria-checked={on}
-                  aria-label={a.lines.join(" ")}
+                  aria-label={a.label}
                   onClick={() => toggleIn("amenities", a.value)}
                   className={`flex h-[94px] min-w-0 items-center gap-2 rounded-[9px] border-[1.5px] px-3.5 transition-colors ${on ? AMENITY_ON : TILE_OFF}`}
                 >
                   <Checkbox on={on} />
                   <span className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center">
                     <Icon size={24} style={{ color: on ? BLUE : "#111827" }} />
-                    <span className={`font-medium leading-tight text-slate-900 ${T.input}`}>
-                      {a.lines[0]}
-                      {a.lines[1] && (
-                        <>
-                          <br />
-                          {a.lines[1]}
-                        </>
-                      )}
-                    </span>
+                    <span className={`line-clamp-2 break-words font-medium leading-tight text-slate-900 ${T.input}`}>{a.label}</span>
                   </span>
                 </button>
               );
             })}
             <div
-              className={`flex h-[94px] min-w-0 flex-col justify-center gap-2 rounded-[9px] border-[1.5px] px-3.5 transition-colors ${
+              className={`col-span-2 flex h-[94px] min-w-0 flex-col justify-center gap-2 rounded-[9px] border-[1.5px] px-3.5 transition-colors ${
                 otherOn ? AMENITY_ON : "border-[#DCE3EB] bg-white"
               }`}
             >
