@@ -8,6 +8,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { updateMultiplePartner, getVerifiedPartnersList } from "../../redux/slices/partnersSlice";
 import { Toaster, toast } from "react-hot-toast";
+import { DatePicker, PICKER_BLUE } from "../common/DatePicker";
 
 const VerifyPartnerTable = ({ data, title }) => {
   const dispatch = useDispatch();
@@ -55,6 +56,32 @@ const VerifyPartnerTable = ({ data, title }) => {
   const itemsPerPage = 10;
   const paginate = (pageNumber) => setCurrentPage(pageNumber);
 
+  // Date filter, also kept in the URL. By default the list shows the partners
+  // who registered today (?date= picks another day), all on one page.
+  // ?view=overall is the full list with page numbers, as before.
+  const today = moment().format("YYYY-MM-DD");
+  const overall = searchParams.get("view") === "overall";
+  const selectedDate = searchParams.get("date") || today;
+  const setDateFilter = (date) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("view");
+      next.delete("page");
+      if (!date || date === today) next.delete("date");
+      else next.set("date", date);
+      return next;
+    });
+  };
+  const showOverall = () => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("date");
+      next.delete("page");
+      next.set("view", "overall");
+      return next;
+    });
+  };
+
   const handleSelectAll = () => {
     const currentIds = currentItems.map((item) => item.id);
     setSelectedRows((prev) => {
@@ -85,11 +112,15 @@ const VerifyPartnerTable = ({ data, title }) => {
   };
 
   // 🔹 Filter
-  const filteredData = data.filter((item) =>
-    Object.values(item)
-      .join(" ")
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase())
+  const filteredData = data.filter(
+    (item) =>
+      (overall ||
+        (item?.createdAt &&
+          moment(item.createdAt).format("YYYY-MM-DD") === selectedDate)) &&
+      Object.values(item)
+        .join(" ")
+        .toLowerCase()
+        .includes(searchTerm.toLowerCase())
   );
 
   // 🔹 Sort
@@ -106,10 +137,9 @@ const VerifyPartnerTable = ({ data, title }) => {
   // 🔹 Pagination
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = sortedData.slice(
-    indexOfFirstItem,
-    indexOfLastItem
-  );
+  const currentItems = overall
+    ? sortedData.slice(indexOfFirstItem, indexOfLastItem)
+    : sortedData;
   const totalPages = Math.ceil(sortedData.length / itemsPerPage);
 
   const handleSort = (field) => {
@@ -418,6 +448,30 @@ const handlePrint = () => {
           />
         </div>
 
+        <div className="flex items-center gap-2 mb-4 md:mb-0">
+          <div className="w-44">
+            <DatePicker
+              value={overall ? "" : selectedDate}
+              onChange={setDateFilter}
+              max={today}
+              placeholder="Select date"
+              ariaLabel="Registration date"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={showOverall}
+            aria-pressed={overall}
+            title="All pending partners"
+            className={`px-3 py-2 rounded-md border text-sm font-medium transition-colors ${
+              overall ? "text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+            }`}
+            style={overall ? { background: PICKER_BLUE, borderColor: PICKER_BLUE } : undefined}
+          >
+            Overall
+          </button>
+        </div>
+
 
         <div className="flex space-x-2">
           <button
@@ -692,7 +746,19 @@ const handlePrint = () => {
         </table>
       </div>
 
-      {/* Pagination */}
+      {/* A picked date shows all its partners on one page: no page numbers. */}
+      {!overall && (
+        <div className="border-t border-gray-200 px-4 py-3">
+          <p className="text-sm text-gray-700">
+            Showing <span className="font-medium">{sortedData.length}</span>{" "}
+            {sortedData.length === 1 ? "partner" : "partners"} registered on{" "}
+            <span className="font-medium">{moment(selectedDate).format("DD MMM YYYY")}</span>
+          </p>
+        </div>
+      )}
+
+      {/* Pagination (Overall only) */}
+      {overall && (
       <div className="border-t border-gray-200 px-4 py-3 flex items-center justify-between">
         <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
           <div>
@@ -913,6 +979,7 @@ const handlePrint = () => {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };
