@@ -110,7 +110,7 @@ const ROW3_COLS = `grid-cols-[536fr_746fr] ${WRAP.flow}`;
 const ROW5_COLS = `grid-cols-[516fr_766fr] ${WRAP[2]}`;
 const ROW6_COLS = `grid-cols-[766fr_516fr] ${WRAP[2]}`;
 // The master list is open-ended: 8 equal columns, "Other" takes two.
-const AMENITY_COLS = "grid-cols-8 wrapped:grid-cols-4";
+const AMENITY_COLS = "grid-cols-[repeat(7,minmax(0,1fr))_minmax(0,1.5fr)] wrapped:grid-cols-4";
 
 // Type scale in design px on the 1520px canvas.
 const T = {
@@ -180,6 +180,13 @@ const AMENITY_ICONS = [
   [/home/, FaHome],
 ];
 const amenityIcon = (name) => AMENITY_ICONS.find(([re]) => re.test(name.toLowerCase()))?.[1] || FaConciergeBell;
+// The design's tile order, by master-list name (the list itself comes back in
+// id order). A name not listed here goes after these, in the list's order.
+const AMENITY_ORDER = ["ac", "wifi", "dedicated car parking", "washroom", "wheelchair accessibility", "card machine (upi / card)", "tv"];
+const amenityRank = (name) => {
+  const i = AMENITY_ORDER.indexOf(name.toLowerCase());
+  return i === -1 ? AMENITY_ORDER.length : i;
+};
 
 const pad = (n) => String(n).padStart(2, "0");
 const timeLabel = (hm) => moment(hm, "HH:mm").format("hh:mm A");
@@ -956,6 +963,7 @@ const EditSalonV2 = () => {
   const amenities = amenityOptions
     .map((a) => ({ value: str(a.id), label: str(a.name).trim() }))
     .filter((a) => a.value && a.label)
+    .sort((a, b) => amenityRank(a.label) - amenityRank(b.label))
     .map((a) => ({ ...a, icon: amenityIcon(a.label) }));
 
   return (
@@ -1255,7 +1263,7 @@ const EditSalonV2 = () => {
                   className={`flex h-[94px] min-w-0 items-center gap-2 rounded-[9px] border-[1.5px] px-3.5 transition-colors ${on ? AMENITY_ON : TILE_OFF}`}
                 >
                   <Checkbox on={on} />
-                  <span className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center">
+                  <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5 text-left">
                     <Icon size={24} style={{ color: on ? BLUE : "#111827" }} />
                     <span className={`line-clamp-2 break-words font-medium leading-tight text-slate-900 ${T.input}`}>{a.label}</span>
                   </span>
@@ -1263,7 +1271,7 @@ const EditSalonV2 = () => {
               );
             })}
             <div
-              className={`col-span-2 flex h-[94px] min-w-0 flex-col justify-center gap-2 rounded-[9px] border-[1.5px] px-3.5 transition-colors ${
+              className={`flex h-[94px] min-w-0 flex-col justify-center gap-2 rounded-[9px] border-[1.5px] px-3.5 transition-colors ${
                 otherOn ? AMENITY_ON : "border-[#DCE3EB] bg-white"
               }`}
             >
