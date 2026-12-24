@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import NotificationTable from "../table/NotificationTable";
 import NotificationForm from "../form/NotificationForm";
+import ScheduledNotificationTable from "../table/ScheduledNotificationTable";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-hot-toast";
 import {
@@ -8,6 +9,8 @@ import {
   addNotification,
   getNotificationById,
   getLoyaltyStatusCounts,
+  getScheduledNotifications,
+  cancelScheduledNotification,
 } from "../../redux/slices/notificationSlice";
 import { getAllPartnersList } from "../../redux/slices/partnersSlice";
 
@@ -17,6 +20,7 @@ const Notification = ({ title }) => {
 
   const [data, setData] = useState([]);
   const [activeTab, setActiveTab] = useState("form");
+  const [cancellingId, setCancellingId] = useState(null);
 
   const [formData, setFormData] = useState({
     id: null,
@@ -34,6 +38,8 @@ const Notification = ({ title }) => {
     selectedNotification,
     notificationReport,
     loyaltyCounts,
+    scheduledList,
+    scheduledLoading,
   } = useSelector((state) => state.allNotification);
 
   const partnerOptions = useSelector(
@@ -54,7 +60,13 @@ const Notification = ({ title }) => {
     dispatch(getAllNotificationList());
     dispatch(getAllPartnersList());
     dispatch(getLoyaltyStatusCounts());
+    dispatch(getScheduledNotifications());
   }, [dispatch]);
+
+  // Refresh the scheduled list whenever its tab is opened, so sent ones update.
+  useEffect(() => {
+    if (activeTab === "scheduled") dispatch(getScheduledNotifications());
+  }, [activeTab, dispatch]);
 
   useEffect(() => {
     if (allNotificationList) {
@@ -82,6 +94,18 @@ const Notification = ({ title }) => {
 
     if (addNotification.fulfilled.match(resultAction)) {
       const payload = resultAction.payload;
+      if (payload?.scheduled) {
+        toast.success(
+          `Notification scheduled for ${new Date(payload.scheduled_at).toLocaleString("en-IN", {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}`,
+          { id: "schedule-notification-toast" }
+        );
+        dispatch(getScheduledNotifications());
+        setActiveTab("scheduled");
+        return;
+      }
       const recipientHint =
         payload?.recipients?.users != null
           ? ` (${payload.recipients.users} user${
@@ -94,6 +118,20 @@ const Notification = ({ title }) => {
     } else {
       toast.error(resultAction.payload || "Failed to add notification.");
     }
+  };
+
+  /* ================= CANCEL SCHEDULED ================= */
+  const handleCancelScheduled = async (row) => {
+    if (!window.confirm(`Cancel the scheduled notification "${row.title}"? It will not be sent.`)) return;
+    setCancellingId(row.id);
+    const result = await dispatch(cancelScheduledNotification(row.id));
+    setCancellingId(null);
+    if (cancelScheduledNotification.fulfilled.match(result)) {
+      toast.success("Scheduled notification cancelled", { id: "cancel-scheduled-notification-toast" });
+    } else {
+      toast.error(result.payload || "Failed to cancel", { id: "cancel-scheduled-notification-toast" });
+    }
+    dispatch(getScheduledNotifications());
   };
 
   /* ================= EDIT / VIEW ================= */
@@ -156,6 +194,22 @@ const Notification = ({ title }) => {
             </button>
 
             <button
+              onClick={() => setActiveTab("scheduled")}
+              className={`px-4 py-2 ${
+                activeTab === "scheduled"
+                  ? "text-blue-600 border-b-2 border-blue-600"
+                  : "text-gray-500"
+              }`}
+            >
+              Scheduled
+              {scheduledList?.some((n) => n.status === "scheduled") && (
+                <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 text-xs text-blue-700">
+                  {scheduledList.filter((n) => n.status === "scheduled").length}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => setActiveTab("form")}
               className={`px-4 py-2 ${
                 activeTab === "form"
@@ -168,7 +222,16 @@ const Notification = ({ title }) => {
           </div>
 
           {/* ================= TAB CONTENT ================= */}
-          {activeTab === "form" ? (
+          {activeTab === "scheduled" ? (
+            <div className="bg-white rounded-xl p-6 shadow-md">
+              <ScheduledNotificationTable
+                data={scheduledList || []}
+                loading={scheduledLoading}
+                onCancel={handleCancelScheduled}
+                cancellingId={cancellingId}
+              />
+            </div>
+          ) : activeTab === "form" ? (
             <div className="space-y-6">
 
               {/* FORM CARD */}
