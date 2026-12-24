@@ -97,6 +97,45 @@ export const addNotification = createAsyncThunk(
   }
 );
 
+// Notifications scheduled for later, with their status (scheduled / sent / ...)
+export const getScheduledNotifications = createAsyncThunk(
+  "allNotification/getScheduledNotifications",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.post("/admin/app/getschedulednotifications", {}, {
+        headers: { "Content-Type": "application/json" },
+        withCredentials: false,
+      });
+      return response.data.data;
+    } catch (error) {
+      const message =
+        error.response?.data?.error?.message ||
+        error.message ||
+        "Failed to fetch scheduled notifications";
+      return rejectWithValue(message);
+    }
+  }
+);
+
+export const cancelScheduledNotification = createAsyncThunk(
+  "allNotification/cancelScheduledNotification",
+  async (id, { rejectWithValue }) => {
+    try {
+      const response = await api.post("/admin/app/cancelschedulednotification", { id }, {
+        headers: { "Content-Type": "application/json" },
+        withCredentials: false,
+      });
+      return response.data.data;
+    } catch (error) {
+      const message =
+        error.response?.data?.error?.message ||
+        error.message ||
+        "Failed to cancel scheduled notification";
+      return rejectWithValue(message);
+    }
+  }
+);
+
 export const getNotificationById = createAsyncThunk(
   "allNotification/getNotificationById",
   async (id, { rejectWithValue }) => {
@@ -128,6 +167,9 @@ const initialState = {
   notificationById: null,
   loyaltyCounts: null,
   loyaltyCountsLoading: false,
+  scheduledList: [],
+  scheduledLoading: false,
+  scheduledError: null,
 };
 
 const allNotificationSlice = createSlice({
@@ -141,6 +183,9 @@ const allNotificationSlice = createSlice({
       state.allNotificationList = [];
       state.notificationById = null;
       state.loyaltyCounts = null;
+      state.scheduledList = [];
+      state.scheduledLoading = false;
+      state.scheduledError = null;
     },
     clearSelectedNotification: (state) => {
       state.selectedNotification = null;
@@ -173,6 +218,19 @@ const allNotificationSlice = createSlice({
       })
       .addCase(getLoyaltyStatusCounts.rejected, (state) => {
         state.loyaltyCountsLoading = false;
+      })
+
+      .addCase(getScheduledNotifications.pending, (state) => {
+        state.scheduledLoading = true;
+        state.scheduledError = null;
+      })
+      .addCase(getScheduledNotifications.fulfilled, (state, action) => {
+        state.scheduledLoading = false;
+        state.scheduledList = Array.isArray(action.payload) ? action.payload : [];
+      })
+      .addCase(getScheduledNotifications.rejected, (state, action) => {
+        state.scheduledLoading = false;
+        state.scheduledError = action.payload || "Failed to fetch scheduled notifications";
       })
 
       // add notification
