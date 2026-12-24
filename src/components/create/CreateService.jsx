@@ -14,6 +14,7 @@ const CreateServiceModal = ({ setShowModal, storeId }) => {
   const [priority, setPriority] = useState(0);
   const [discountedAmount, setDiscountedAmount] = useState("");
   const [fakePrice, setFakePrice] = useState("");
+  const [description, setDescription] = useState("");
   const [duration, setDuration] = useState("00:00:00");
   const [time, setTime] = useState({ hh: "", mm: "", ss: "" });
   const [serviceStatus, setServiceStatus] = useState("active");
@@ -41,6 +42,7 @@ const CreateServiceModal = ({ setShowModal, storeId }) => {
         amount,
         discounted_amount: discountedAmount,
         fake_price: fakePrice || null,
+      description: description.trim() || null,
         priority,
         duration,
         status: serviceStatus,
@@ -58,6 +60,7 @@ const CreateServiceModal = ({ setShowModal, storeId }) => {
       setAmount("");
       setDiscountedAmount("");
       setFakePrice("");
+      setDescription("");
       setPriority(0);
       setDuration("00:00:00");
       setTime({ hh: "", mm: "", ss: "" });
@@ -219,6 +222,20 @@ const CreateServiceModal = ({ setShowModal, storeId }) => {
               value={fakePrice}
               onChange={(e) => setFakePrice(e.target.value)}
               className="w-full border border-gray-300 focus:border-black focus:ring-1 focus:ring-black px-4 py-2.5 rounded-lg transition"
+            />
+          </div>
+
+          {/* Description */}
+          <div className="space-y-1">
+            <label className="text-sm font-medium text-gray-600">
+              Description (optional)
+            </label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+              placeholder="Describe what this service includes"
+              className="w-full border border-gray-300 focus:border-black focus:ring-1 focus:ring-black px-4 py-2.5 rounded-lg transition resize-y"
             />
           </div>
 

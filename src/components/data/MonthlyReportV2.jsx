@@ -55,7 +55,7 @@ import SelectMenu from "../common/Select";
 //   V1 /getmonthlyinvoicedetails page + /downloadmonthlyinvoicepdf for a salon
 // Definitions: a month is the visit month (booking_date, IST). Bookings =
 // paid bookings; "served" = paid and not cancelled / refunded. Amount Paid In
-// = invoice value (same pricing as the invoice pages). Platform fee = sum of
+// = what customers paid through Razorpay (paid_in; Invoices & Payouts V2's rule). Platform fee = sum of
 // the fee stored on each served booking (appointments.platform_fee). CAC =
 // payout − payin on important services only (normal services add nothing).
 // ---------------------------------------------------------------------------
@@ -191,7 +191,7 @@ const EXPORT_COLUMNS = [
   { header: "Completed %", kind: "percent", width: 12, get: (r) => r.completed_pct },
   { header: "Cancelled", kind: "int", width: 11, get: (r) => r.cancelled },
   { header: "Cancelled %", kind: "percent", width: 12, get: (r) => r.cancelled_pct },
-  { header: "Amount paid in", kind: "money", width: 16, get: (r) => r.gross },
+  { header: "Amount paid in", kind: "money", width: 16, get: (r) => r.paid_in },
   { header: "Orders", kind: "int", width: 9, get: (r) => r.orders },
   { header: "Payout", kind: "money", width: 14, get: (r) => r.payout },
   { header: "Subscription deducted", kind: "money", width: 20, get: (r) => r.subscription_deducted },
@@ -259,7 +259,7 @@ const SalonLogo = ({ name, logo }) => {
 const HOW_IT_WORKS = [
   "Every figure is for the selected visit month (the day of the appointment, IST), compared with the month before.",
   "Bookings are paid bookings. Completed / cancelled are their current status; cancelled includes refunded.",
-  "Amount Paid In is the invoice value - important services at full price, the rest at what the customer paid (same as the invoice pages).",
+  "Amount Paid In is what customers paid through Razorpay for the month's visits (after coupons, with GST and platform fee), minus refunded bookings - the same figure as Invoices & Payouts. Wallet-paid bookings aren't included.",
   "Platform fee = the fee customers actually paid on served (paid, not cancelled) bookings, as stored on each booking.",
   "Payout is what was paid out to the salon for that month's visit days, after any subscription fee.",
   "CAC is payout − payin on important services only. Ratings are all-time, active reviews only.",
@@ -486,7 +486,7 @@ const MonthlyReportV2 = ({ title = "Monthly Report" }) => {
         line("Completed bookings", cur.completed, prev.completed, "int"),
         line("Cancelled bookings", cur.cancelled, prev.cancelled, "int"),
         line("Avg. bookings per partner", cur.avg_bookings_per_partner, prev.avg_bookings_per_partner, "decimal"),
-        line("Amount paid in (invoice value)", cur.gross, prev.gross),
+        line("Amount paid in (through Razorpay)", cur.paid_in, prev.paid_in),
         line("Platform fee", cur.platform_fee_total, prev.platform_fee_total),
         line("GST collected", cur.gst, prev.gst),
         line("Partner payout", cur.payout, prev.payout),
@@ -524,13 +524,13 @@ const MonthlyReportV2 = ({ title = "Monthly Report" }) => {
     { label: "Completed Bookings", value: fmtInt(cur?.completed), delta: delta(cur?.completed, prev?.completed), icon: CheckCircle2, color: AMBER, tint: "#FFF2DC" },
     { label: "Cancelled Bookings", value: fmtInt(cur?.cancelled), delta: delta(cur?.cancelled, prev?.cancelled), goodWhenUp: false, icon: XCircle, color: RED, tint: "#FDE7E7" },
     { label: "Avg. Bookings / Partner", value: cur?.avg_bookings_per_partner == null ? DASH : cur.avg_bookings_per_partner.toFixed(1), delta: delta(cur?.avg_bookings_per_partner, prev?.avg_bookings_per_partner), icon: Clock, color: VIOLET, tint: "#EDE7FF" },
-    { label: "Total Amount Paid In", value: fmtMoney(cur?.gross), money: true, delta: delta(cur?.gross, prev?.gross), icon: IndianRupee, color: INDIGO, tint: "#E8E9FD" },
+    { label: "Total Amount Paid In", value: fmtMoney(cur?.paid_in), money: true, delta: delta(cur?.paid_in, prev?.paid_in), icon: IndianRupee, color: INDIGO, tint: "#E8E9FD" },
     { label: "Total Payout", value: fmtMoney(cur?.payout), money: true, delta: delta(cur?.payout, prev?.payout), icon: BadgeIndianRupee, color: TEAL, tint: "#DCF5F2" },
-    { label: "CAC / Booking", value: fmtMoney(cur?.cac_per_booking, 2), money: true, delta: delta(cur?.cac_per_booking, prev?.cac_per_booking), goodWhenUp: false, icon: Target, color: VIOLET, tint: "#EDE7FF" },
+    { label: "CAC (Customer)", value: fmtMoney(cur?.cac_spend, 2), money: true, delta: delta(cur?.cac_spend, prev?.cac_spend), goodWhenUp: false, icon: Target, color: VIOLET, tint: "#EDE7FF" },
   ];
 
   const strip = [
-    { label: "Total Amount Paid In", value: fmtMoney(cur?.gross, 2), note: "(From Customers)" },
+    { label: "Total Amount Paid In", value: fmtMoney(cur?.paid_in, 2), note: "(From Customers)" },
     { label: "Total Platform Fee", value: fmtMoney(cur?.platform_fee_total, 2), note: cur ? `(${fmtInt(cur.active_bookings)} served bookings)` : "" },
     { label: "Total GST", value: fmtMoney(cur?.gst, 2), note: "(Collected)" },
     { label: "Total Partner Payout", value: fmtMoney(cur?.payout, 2), note: "(To Partners)" },
@@ -855,7 +855,7 @@ const MonthlyReportV2 = ({ title = "Monthly Report" }) => {
 
                     {/* Amount Paid In */}
                     <td className="py-3 pr-1.5 align-middle leading-tight">
-                      <span className={`block whitespace-nowrap font-bold text-slate-900 ${T.xs}`}>{fmtMoney(row.gross)}</span>
+                      <span className={`block whitespace-nowrap font-bold text-slate-900 ${T.xs}`}>{fmtMoney(row.paid_in)}</span>
                       <span className={`mt-1 block truncate text-slate-400 ${T.tiny}`}>({fmtInt(row.orders)} Orders)</span>
                     </td>
 

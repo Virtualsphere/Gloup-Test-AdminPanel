@@ -19,7 +19,6 @@ import {
 import {
   AlertTriangle,
   CalendarDays,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -54,13 +53,14 @@ import {
 import { getDashboardV2Metrics } from "../../redux/slices/dashboardSlice";
 import { downloadCsv } from "../../utils/format";
 import { getImageUrl } from "../../utils/image";
-import { OVERALL, OVERALL_LABEL, overallDays } from "../../utils/overall";
+import { isOverallRange, overallRange } from "../../utils/overall";
 import { PageHeaderPortal } from "../layout/PageHeaderSlot";
 import ScaledCanvas from "../v2/ScaledCanvas";
 import { CHART_AXIS as AXIS, CHART_TOOLTIP as TOOLTIP, WRAP } from "../v2/tokens";
 import {
   Card,
   Chip,
+  DateRangeButton,
   HeaderBell,
   HeaderSearch,
   SalonLogo as BaseSalonLogo,
@@ -163,12 +163,6 @@ const TREND_RANGES = [
   { value: "3", label: "Last 3 Months" },
 ];
 const PAGE_SIZES = ["10", "25", "50", "100"];
-const HEADER_RANGES = [
-  { value: "7", label: "Last 7 days" },
-  { value: "30", label: "Last 30 days" },
-  { value: "90", label: "Last 90 days" },
-  { value: "365", label: "Last 12 months" },
-];
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -187,17 +181,26 @@ const planLabel = (amount) => `${fmtMoney(amount, 0)} / Month`;
 const fmtDay = (day) => (day ? moment(day, DAY).format("DD MMM YYYY") : DASH);
 const istToday = () => moment().utcOffset(330).format(DAY);
 
-// Current period, the equal-length one before it, and 12 chart months
+// The header's date range (inclusive YYYY-MM-DD) when the page opens: the
+// last 30 days, ending today (IST).
+const defaultHeaderRange = () => ({
+  from: moment(istToday(), DAY).subtract(29, "days").format(DAY),
+  to: istToday(),
+});
+
+// Picked period, the equal-length one before it, and 12 chart months
 // (m0 oldest), as inclusive day ranges.
-const buildRanges = (days) => {
+const buildRanges = (from, to) => {
   const today = moment(istToday(), DAY);
   const fmt = (m) => m.format(DAY);
+  const start = moment(from, DAY);
+  const days = moment(to, DAY).diff(start, "days") + 1;
   const ranges = [
-    { key: "cur", from: fmt(today.clone().subtract(days - 1, "days")), to: fmt(today) },
+    { key: "cur", from, to },
     {
       key: "prev",
-      from: fmt(today.clone().subtract(days * 2 - 1, "days")),
-      to: fmt(today.clone().subtract(days, "days")),
+      from: fmt(start.clone().subtract(days, "days")),
+      to: fmt(start.clone().subtract(1, "days")),
     },
   ];
   for (let i = 0; i < 12; i++) {
@@ -376,23 +379,19 @@ const PageHeader = ({ title, range, setRange, search, setSearch }) => (
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-3">
-        <OverallButton active={range === OVERALL} onClick={() => setRange(OVERALL)} color={BRAND} className="hidden xl:flex" />
-        <span className="hidden items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 xl:flex">
-          <CalendarDays size={14} className="shrink-0 text-slate-400" />
-          <SelectMenu
-            value={range}
-            onChange={(e) => setRange(e.target.value)}
-            className="cursor-pointer appearance-none bg-transparent pr-1 text-[12px] font-medium text-slate-600 focus:outline-none"
-          >
-            {HEADER_RANGES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-            {range === OVERALL && <option value={OVERALL}>{OVERALL_LABEL}</option>}
-          </SelectMenu>
-          <ChevronDown size={13} className="shrink-0 text-slate-400" />
-        </span>
+        <OverallButton
+          active={isOverallRange(range.from, range.to, istToday())}
+          onClick={() => setRange(overallRange(istToday()))}
+          color={BRAND}
+          className="hidden xl:flex"
+        />
+        <DateRangeButton
+          from={range.from}
+          to={range.to}
+          onApply={(from, to) => setRange({ from, to })}
+          toastId="partner-subscriptions-v2-range"
+          className="relative hidden xl:block"
+        />
 
         <HeaderSearch
           value={search}
@@ -740,7 +739,7 @@ const PartnerSubscriptionsV2 = ({ title = "Partner Subscriptions" }) => {
     summaryV2Error,
   } = useSelector((state) => state.partnerManualSubscription);
 
-  const [headerRange, setHeaderRange] = useState("30");
+  const [headerRange, setHeaderRange] = useState(defaultHeaderRange);
   const [overviewPlan, setOverviewPlan] = useState("all");
   const [trendRange, setTrendRange] = useState(TREND_RANGES[0].value);
   const [searchInput, setSearchInput] = useState("");
@@ -759,11 +758,7 @@ const PartnerSubscriptionsV2 = ({ title = "Partner Subscriptions" }) => {
   const [exporting, setExporting] = useState(false);
 
   const today = istToday();
-  // Overall is sized in days too, so it ends today (IST) and starts on OVERALL_FROM.
-  const ranges = useMemo(
-    () => buildRanges(headerRange === OVERALL ? overallDays(istToday()) : Number(headerRange)),
-    [headerRange]
-  );
+  const ranges = useMemo(() => buildRanges(headerRange.from, headerRange.to), [headerRange]);
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
   // Any filter change sends the table back to page 1.

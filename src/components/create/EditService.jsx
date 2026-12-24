@@ -19,6 +19,7 @@ const EditServiceModal = ({ setShowModal, storeId, serviceId, serviceData }) => 
   const [amount, setAmount] = useState("");
   const [discountedAmount, setDiscountedAmount] = useState("");
   const [fakePrice, setFakePrice] = useState("");
+  const [description, setDescription] = useState("");
   const [priority, setPriority] = useState(0);
   const [duration, setDuration] = useState("00:00:00");
   const [serviceStatus, setServiceStatus] = useState("active");
@@ -45,6 +46,7 @@ const EditServiceModal = ({ setShowModal, storeId, serviceId, serviceData }) => 
       setAmount(serviceData.amount || "");
       setDiscountedAmount(serviceData.discounted_amount || "");
       setFakePrice(serviceData.fake_price ?? "");
+      setDescription(serviceData.description ?? "");
       setServiceStatus(serviceData.status || "active");
       setServiceCategory(serviceData.service_category || "");
       setServiceFor(serviceData.service_for || "unisex");
@@ -87,6 +89,7 @@ const EditServiceModal = ({ setShowModal, storeId, serviceId, serviceData }) => 
       amount,
       discounted_amount: discountedAmount,
       fake_price: fakePrice || null,
+      description: description.trim() || null,
       duration,
       status: serviceStatus,
       serviceFor: serviceFor,
@@ -235,6 +238,20 @@ const EditServiceModal = ({ setShowModal, storeId, serviceId, serviceData }) => 
               value={fakePrice}
               onChange={(e) => setFakePrice(e.target.value)}
               className="w-full border border-gray-300 focus:border-black focus:ring-1 focus:ring-black px-4 py-2.5 rounded-lg"
+            />
+          </div>
+
+          {/* Description */}
+          <div className="space-y-1">
+            <label className="text-sm font-medium text-gray-600">
+              Description (optional)
+            </label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+              placeholder="Describe what this service includes"
+              className="w-full border border-gray-300 focus:border-black focus:ring-1 focus:ring-black px-4 py-2.5 rounded-lg transition resize-y"
             />
           </div>
 
