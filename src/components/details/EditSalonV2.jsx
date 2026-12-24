@@ -1006,27 +1006,6 @@ const EditSalonV2 = () => {
               />
             </div>
           </Field>
-          <Field id="addressLine1" label="Address / Area" required error={errors.addressLine1}>
-            <input {...text("addressLine1")} placeholder="Enter full address or area" />
-          </Field>
-          <Field id="city" label="City" required error={errors.city}>
-            <div className="relative">
-              <input
-                {...text("city")}
-                list="salon-city-options"
-                autoComplete="off"
-                placeholder="Select city"
-                className={`${INPUT} ${inputBorder(errors.city)} pr-10 [&::-webkit-calendar-picker-indicator]:opacity-0`}
-              />
-              <ChevronDown size={18} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-700" />
-            </div>
-            <datalist id="salon-city-options">
-              {cities.map((city) => (
-                <option key={city} value={city} />
-              ))}
-            </datalist>
-          </Field>
-
           <Field id="email" label="Email" required error={errors.email}>
             <input {...text("email")} type="email" placeholder="Enter email address" />
           </Field>
@@ -1341,8 +1320,28 @@ const EditSalonV2 = () => {
         <div className={`grid ${ROW6_COLS} ${GAP}`}>
           <Section n={12} title="Address & Location" bodyClass="flex flex-col gap-4 p-4">
             <div className="grid grid-cols-3 gap-x-5 gap-y-3.5">
-              <Field id="area" label="Area / Locality">
-                <input {...text("area")} placeholder="Enter area or locality" />
+              <Field id="addressLine1" label="Address" required error={errors.addressLine1}>
+                <input {...text("addressLine1")} placeholder="Enter full address" />
+              </Field>
+              <Field id="city" label="City" required error={errors.city}>
+                <div className="relative">
+                  <input
+                    {...text("city")}
+                    list="salon-city-options"
+                    autoComplete="off"
+                    placeholder="Select city"
+                    className={`${INPUT} ${inputBorder(errors.city)} pr-10 [&::-webkit-calendar-picker-indicator]:opacity-0`}
+                  />
+                  <ChevronDown size={18} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-700" />
+                </div>
+                <datalist id="salon-city-options">
+                  {cities.map((city) => (
+                    <option key={city} value={city} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field id="area" label="Area">
+                <input {...text("area")} placeholder="Enter area" />
               </Field>
               <Field id="district" label="District" required error={errors.district}>
                 <input {...text("district")} placeholder="Enter district" />
