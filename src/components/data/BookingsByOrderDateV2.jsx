@@ -105,8 +105,8 @@ const T = {
 
 const GAP = "gap-3";
 
-// Default window, matching the mockup's "vs last 30 days".
-const DEFAULT_DAYS = 30;
+// Default window: today only (from = to = today).
+const DEFAULT_DAYS = 1;
 const ROWS_PER_PAGE = ["10", "25", "50", "100"];
 // Upper bound for "Export Report" in one request.
 const EXPORT_LIMIT = 10000;
@@ -751,13 +751,18 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
     Promise.all([
       count({ fromDate, toDate }),
       count({ fromDate: prevFrom, toDate: prevTo }),
+      // Refunded card: the "paid" filter above leaves refunded bookings out,
+      // so they are counted with the refunded payment filter (status or
+      // payment refunded), like More Filters > Payment > Refunded.
+      dispatch(fetchBookingsListV2({ fromDate, toDate, payment: "refunded", limit: 1 })).unwrap().then((r) => r.total),
       ...COUNTED_STATUSES.map((s) => count({ fromDate, toDate, status: s })),
     ])
-      .then(([total, previous, ...byStatus]) => {
+      .then(([total, previous, refunded, ...byStatus]) => {
         if (cancelled) return;
         setCounts({
           total,
           previous,
+          refunded,
           days: len,
           byStatus: Object.fromEntries(COUNTED_STATUSES.map((s, i) => [s, byStatus[i]])),
         });
@@ -767,7 +772,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
     return () => {
       cancelled = true;
     };
-  }, [count, fromDate, toDate, reloadKey]);
+  }, [count, dispatch, fromDate, toDate, reloadKey]);
 
   // ---- Today's activity (appointments dated today) ------------------------
   useEffect(() => {
@@ -986,6 +991,20 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
     // Older status (paid, accepted by the salon); still part of Total Bookings.
     { label: "Confirmed", value: fmtInt(byStatus.confirmed), note: noteOf(byStatus.confirmed), icon: BadgeCheck, color: BLUE, solid: true, round: true },
     { label: "Cancelled", value: fmtInt(byStatus.cancelled), note: noteOf(byStatus.cancelled), icon: XCircle, color: RED, solid: true, round: true },
+    // Not part of Total Bookings (paid only), so its share is of every booking
+    // the customer paid for: the total plus the refunded ones.
+    {
+      label: "Refunded",
+      value: fmtInt(ok ? counts.refunded : null),
+      note: (() => {
+        const p = ok ? pctOf(counts.refunded, counts.total + counts.refunded) : null;
+        return p == null ? DASH : `${p.toFixed(1)}% of paid bookings`;
+      })(),
+      icon: RotateCcw,
+      color: VIOLET,
+      solid: true,
+      round: true,
+    },
     {
       label: "Total GMV",
       value: cur ? `₹${Math.round(cur.revenue).toLocaleString("en-IN")}` : DASH,
@@ -1082,7 +1101,7 @@ const BookingsByOrderDateV2 = ({ title = "Bookings by Order Date" }) => {
         {/* ---------------------------------------------------------------- */}
         {/* KPI row                                                           */}
         {/* ---------------------------------------------------------------- */}
-        <div className={`grid grid-cols-7 ${WRAP[7]} ${GAP}`}>
+        <div className={`grid grid-cols-8 ${WRAP[8]} ${GAP}`}>
           {kpis.map(({ icon: Icon, ...kpi }) => (
             <Card key={kpi.label} className="p-3.5">
               <div className="flex items-center gap-2">
