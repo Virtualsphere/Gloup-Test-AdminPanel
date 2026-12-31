@@ -1,5 +1,5 @@
 import { useForm } from "react-hook-form";
-import { Save, X, ImagePlus, Trash2 } from "lucide-react";
+import { Save, X, ImagePlus, Trash2, CalendarClock } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
 import { LOYALTY_TIERS } from "../../utils/loyalty";
 import SelectMenu from "../common/Select";
@@ -13,6 +13,12 @@ const parseLoyaltyDefault = (raw) => {
     .filter(Boolean);
 };
 
+// "YYYY-MM-DDTHH:mm" in the browser's local time, the format datetime-local uses.
+const toLocalInput = (date) => {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 const NotificationForm = ({
   onSubmit,
   onCancel,
@@ -24,6 +30,7 @@ const NotificationForm = ({
   const fileInputRef = useRef(null);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(defaultValues.image || "");
+  const [sendMode, setSendMode] = useState("now"); // "now" | "schedule"
   const [loyaltySelected, setLoyaltySelected] = useState(
     parseLoyaltyDefault(defaultValues.loyalty_status)
   );
@@ -43,6 +50,7 @@ const NotificationForm = ({
       title: defaultValues.title || "",
       description: defaultValues.description || "",
       image: defaultValues.image || "",
+      scheduled_at: "",
     },
   });
 
@@ -146,6 +154,11 @@ const NotificationForm = ({
         showLoyaltyFilter && loyaltySelected.length > 0
           ? loyaltySelected
           : undefined,
+      // datetime-local is the admin's local time; send it as an exact instant.
+      scheduled_at:
+        sendMode === "schedule" && data.scheduled_at
+          ? new Date(data.scheduled_at).toISOString()
+          : undefined,
     };
 
     onSubmit(finalData);
@@ -155,6 +168,7 @@ const NotificationForm = ({
     setImageFile(null);
     setPreviewUrl("");
     setLoyaltySelected([]);
+    setSendMode("now");
     reset();
   };
 
@@ -422,6 +436,61 @@ const NotificationForm = ({
         ) : null}
       </div>
 
+      {/* When to send */}
+      <div className="flex flex-col md:col-span-2 gap-2">
+        <label className="text-sm font-medium text-gray-700">When to send</label>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { value: "now", label: "Send now" },
+            { value: "schedule", label: "Schedule for later" },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setSendMode(opt.value)}
+              className={`px-4 py-2 rounded-md border text-sm transition-colors ${
+                sendMode === opt.value
+                  ? "border-gray-900 bg-gray-900 text-white"
+                  : "border-gray-300 text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        {sendMode === "schedule" && (
+          <div className="flex flex-col max-w-xs">
+            <label className="text-xs text-gray-500 mb-1">Date and time</label>
+            <input
+              type="datetime-local"
+              min={toLocalInput(new Date())}
+              {...register("scheduled_at", {
+                validate: (value) => {
+                  if (sendMode !== "schedule") return true;
+                  if (!value) return "Pick the date and time to send";
+                  return (
+                    new Date(value).getTime() > Date.now() ||
+                    "Pick a time in the future"
+                  );
+                },
+              })}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                errors.scheduled_at
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-gray-300 focus:ring-blue-500"
+              }`}
+            />
+            {errors.scheduled_at ? (
+              <p className="text-sm text-red-500 mt-1">{errors.scheduled_at.message}</p>
+            ) : (
+              <p className="text-xs text-gray-500 mt-1">
+                It is saved now and sent automatically at this time.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="md:col-span-2 flex justify-end gap-3 pt-2">
         <button
           type="button"
@@ -435,8 +504,16 @@ const NotificationForm = ({
           type="submit"
           className="flex items-center cursor-pointer px-4 py-2 bg-black hover:bg-black text-white rounded-md"
         >
-          <Save size={16} className="mr-1" />
-          {defaultValues.notification_type ? "Update" : "Save"}
+          {sendMode === "schedule" ? (
+            <CalendarClock size={16} className="mr-1" />
+          ) : (
+            <Save size={16} className="mr-1" />
+          )}
+          {sendMode === "schedule"
+            ? "Schedule"
+            : defaultValues.notification_type
+              ? "Update"
+              : "Save"}
         </button>
       </div>
 
